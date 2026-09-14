@@ -87754,6 +87754,88 @@ def _r21_start_server_with_one_safe_retry(
     return fresh_server, identity, recovered
 
 
+def _r45_inherited_owner_start_permission_context(
+    *,
+    board: Any,
+    launch_admission: Mapping[str, Any],
+    candidate_head: str,
+    candidate_tree: str,
+    candidate_authorization_witness: Mapping[str, str],
+) -> dict[str, Any]:
+    """Retain R23 permission custody through the admitted R45 receipt chain.
+
+    R45 changes the active receipt, but retains the exact R1-R30 prefix.
+    Revalidate both that prefix and the current launch before projecting the
+    permission context. This does not grant permission from a receipt hint.
+    """
+    unsigned = dict(launch_admission)
+    admission_cid = str(unsigned.pop("admission_cid", "") or "")
+    if admission_cid != _identity(unsigned):
+        raise OperatorError("R45 owner-start launch admission CID differs")
+    chain = _admit_exact_r45_transition_chain(
+        launch_admission.get("repair_transition_chain")
+    )
+    transition = launch_admission.get("repair_transition")
+    if (
+        not isinstance(transition, Mapping)
+        or dict(transition) != dict(chain[-1])
+        or launch_admission.get("historical_live_authorizing_receipt_cid")
+        != transition.get("receipt_cid")
+    ):
+        raise OperatorError("R45 owner-start active receipt differs")
+    _assert_exact_run_launch_admission(
+        launch_admission,
+        candidate_head=candidate_head,
+        candidate_tree=candidate_tree,
+    )
+    r30_chain = _admit_exact_r30_transition_chain(list(chain[:-4]))
+    r23 = r30_chain[-6]
+    r30 = r30_chain[-1]
+    if (
+        r23.get("schema")
+        != REPAIR_SEALED_OWNER_DATABASE_PERMISSION_HARDENING_TRANSITION_SCHEMA
+        or r23.get("receipt_cid") != ASEH_R24_EXACT_R1_R23_RECEIPT_CIDS[-1]
+    ):
+        raise OperatorError("R45 inherited R23 permission receipt differs")
+    durable_value = r30.get("durable_candidate_witness")
+    anchor_witness = r30.get("candidate_authorization_witness")
+    if not isinstance(durable_value, Mapping) or not isinstance(
+        anchor_witness, Mapping
+    ):
+        raise OperatorError("R45 inherited R30 witness is absent")
+    durable = _validate_r30_durable_candidate_witness(durable_value)
+    if (
+        durable.get("head") != r30.get("repair_head")
+        or durable.get("tree") != r30.get("repair_tree")
+        or durable.get("authorization_v1_witness_cid")
+        != _identity(dict(anchor_witness))
+    ):
+        raise OperatorError("R45 inherited R30 witness differs")
+    current_witness = dict(candidate_authorization_witness)
+    _assert_candidate_authorization_witness(
+        current_witness,
+        expected_head=candidate_head,
+        expected_tree=candidate_tree,
+        boundary="R45 inherited owner-start permission",
+    )
+    store_id = board.resolved_database_program().store_id
+    return _validate_r23_owner_start_permission_context(
+        {
+            "candidate_head": candidate_head,
+            "candidate_tree": candidate_tree,
+            "candidate_authorization_witness": current_witness,
+            "bootstrap_receipt_id": str(launch_admission["bootstrap_receipt_id"]),
+            "repair_transition_receipt_cid": str(transition["receipt_cid"]),
+            "materialized_launch_admission_cid": admission_cid,
+            "store_id": store_id,
+        },
+        expected_head=candidate_head,
+        expected_tree=candidate_tree,
+        expected_witness=current_witness,
+        expected_store_id="data/aseh/control.duckdb",
+    )
+
+
 def _r23_owner_start_permission_context_from_launch_admission(
     *,
     board: Any,
@@ -87762,7 +87844,24 @@ def _r23_owner_start_permission_context_from_launch_admission(
     candidate_tree: str,
     candidate_authorization_witness: Mapping[str, str],
 ) -> dict[str, Any] | None:
-    """Project unchanged R23 permission authority through retained R30."""
+    """Project unchanged R23 permission authority through admitted repairs."""
+
+    transition = (
+        launch_admission.get("repair_transition")
+        if isinstance(launch_admission, Mapping) else None
+    )
+    if (
+        isinstance(transition, Mapping)
+        and transition.get("schema")
+        == REPAIR_HISTORICAL_LIVE_EVIDENCE_REVISION_CLOSURE_TRANSITION_SCHEMA
+    ):
+        return _r45_inherited_owner_start_permission_context(
+            board=board,
+            launch_admission=launch_admission,
+            candidate_head=candidate_head,
+            candidate_tree=candidate_tree,
+            candidate_authorization_witness=candidate_authorization_witness,
+        )
 
     parents = _git("show", "-s", "--format=%P", candidate_head).split()
     exact_r23 = parents == [
@@ -89260,7 +89359,113 @@ def _strip_control_plane_group_other_write(root: Path) -> None:
         os.chmod(path, mode & ~0o022)
 
 
-def run_supervisor(config_path: Path, *, implement: bool, duration: float) -> int:
+def _wait_for_sealed_owner_exit(
+    child: subprocess.Popen[Any],
+    child_start_time_ticks: int,
+    *,
+    source_maintenance: Any | None = None,
+    parent_stop_state: tuple[Any, dict[str, int]] | None = None,
+) -> None:
+    """Retain the original parent through an explicitly admitted maintenance drain.
+
+    Maintenance never forwards an ordinary stop into the old inner forced
+    finalizers. The separately bound native drain closes descendants first.
+    Every incomplete observation keeps this parent and its capsule alive.
+    """
+    shutdown_requested, received_signal = (
+        parent_stop_state if parent_stop_state is not None
+        else (threading.Event(), {})
+    )
+    forwarded = False
+    forwarding_deadline: float | None = None
+    with _call_stop_signal_handlers(
+        shutdown_requested,
+        received_signal,
+        survive_external_sigterm=True,
+    ):
+        while child.poll() is None or (source_maintenance is not None and source_maintenance.requested):
+            if source_maintenance is not None and source_maintenance.requested:
+                if source_maintenance.observe()["complete"]:
+                    child.wait()
+                    break
+                time.sleep(0.2)
+                continue
+            if shutdown_requested.is_set() and not forwarded:
+                if source_maintenance is not None and not source_maintenance.reserve_ordinary_shutdown():
+                    continue
+                forwarded = True
+                forwarding_deadline = time.monotonic() + 10.0
+                _signal_dedicated_process_group(
+                    child,
+                    start_time_ticks=child_start_time_ticks,
+                    signum=int(
+                        received_signal.get("signum", signal.SIGTERM)
+                    ),
+                )
+            if (
+                forwarding_deadline is not None
+                and time.monotonic() >= forwarding_deadline
+            ):
+                _terminate_dedicated_process_group(
+                    child,
+                    start_time_ticks=child_start_time_ticks,
+                    grace_seconds=0.0,
+                )
+                break
+            try:
+                child.wait(timeout=0.2)
+            except subprocess.TimeoutExpired:
+                continue
+
+
+def _finish_source_maintenance_before_cleanup(source_maintenance: Any | None) -> None:
+    """Retain original custody before any remaining parent resources retire."""
+    if source_maintenance is not None and not source_maintenance.reserve_ordinary_shutdown():
+        source_maintenance.retain_until_closed()
+
+
+def _retire_sealed_owner_child(
+    child: subprocess.Popen[Any],
+    child_start_time_ticks: int | None,
+    *,
+    source_maintenance: Any | None = None,
+) -> None:
+    if source_maintenance is not None and not source_maintenance.reserve_ordinary_shutdown():
+        if not source_maintenance.complete:
+            source_maintenance.retain_until_closed()
+        child.wait()
+        return
+    _terminate_dedicated_process_group(
+        child, start_time_ticks=child_start_time_ticks, grace_seconds=10.0,
+    )
+
+
+def run_supervisor(
+    config_path: Path, *, implement: bool, duration: float,
+    source_maintenance: Any | None = None,
+) -> int:
+    """Keep native stop handlers installed through admitted maintenance cleanup."""
+    if source_maintenance is None:
+        return _run_supervisor_with_retained_child(
+            config_path, implement=implement, duration=duration,
+        )
+    shutdown_requested = threading.Event()
+    received_signal: dict[str, int] = {}
+    with _call_stop_signal_handlers(
+        shutdown_requested, received_signal, survive_external_sigterm=True,
+    ):
+        return _run_supervisor_with_retained_child(
+            config_path, implement=implement, duration=duration,
+            source_maintenance=source_maintenance,
+            parent_stop_state=(shutdown_requested, received_signal),
+        )
+
+
+def _run_supervisor_with_retained_child(
+    config_path: Path, *, implement: bool, duration: float,
+    source_maintenance: Any | None = None,
+    parent_stop_state: tuple[Any, dict[str, int]] | None = None,
+) -> int:
     """Delegate owner authority to exact code in one retained sealed capsule."""
 
     import shutil
@@ -89529,40 +89734,15 @@ def run_supervisor(config_path: Path, *, implement: bool, duration: float) -> in
         os.close(terminal_write)
         terminal_write = -1
         child_start_time_ticks = _dedicated_process_group_birth(child)
-        shutdown_requested = threading.Event()
-        received_signal: dict[str, int] = {}
-        forwarded = False
-        forwarding_deadline: float | None = None
-        with _call_stop_signal_handlers(
-            shutdown_requested,
-            received_signal,
-            survive_external_sigterm=True,
-        ):
-            while child.poll() is None:
-                if shutdown_requested.is_set() and not forwarded:
-                    forwarded = True
-                    forwarding_deadline = time.monotonic() + 10.0
-                    _signal_dedicated_process_group(
-                        child,
-                        start_time_ticks=child_start_time_ticks,
-                        signum=int(
-                            received_signal.get("signum", signal.SIGTERM)
-                        ),
-                    )
-                if (
-                    forwarding_deadline is not None
-                    and time.monotonic() >= forwarding_deadline
-                ):
-                    _terminate_dedicated_process_group(
-                        child,
-                        start_time_ticks=child_start_time_ticks,
-                        grace_seconds=0.0,
-                    )
-                    break
-                try:
-                    child.wait(timeout=0.2)
-                except subprocess.TimeoutExpired:
-                    continue
+        if source_maintenance is not None:
+            source_maintenance.bind(
+                child, start_time_ticks=child_start_time_ticks,
+                source_head=candidate_head, source_tree=candidate_tree,
+            )
+        _wait_for_sealed_owner_exit(
+            child, child_start_time_ticks, source_maintenance=source_maintenance,
+            parent_stop_state=parent_stop_state,
+        )
         child_returncode = int(child.returncode or 0)
         if child_returncode != 0:
             terminal_raw, terminal_read_failed = (
@@ -89586,6 +89766,10 @@ def run_supervisor(config_path: Path, *, implement: bool, duration: float) -> in
         return child_returncode
     finally:
         body_error = sys.exc_info()[1]
+        # Serialize an accepted drain against ordinary teardown before any
+        # launch guards, descriptors or capsule files can be retired. The
+        # maintenance-only outer scope retains original stop handlers here.
+        _finish_source_maintenance_before_cleanup(source_maintenance)
         cleanup_errors: list[BaseException] = []
         try:
             retire_launch_admission_bound(sys.exc_info())
@@ -89597,13 +89781,14 @@ def run_supervisor(config_path: Path, *, implement: bool, duration: float) -> in
             cleanup_errors.append(exc)
         if child is not None:
             try:
-                _terminate_dedicated_process_group(
-                    child,
-                    start_time_ticks=child_start_time_ticks,
-                    grace_seconds=10.0,
+                _retire_sealed_owner_child(
+                    child, child_start_time_ticks,
+                    source_maintenance=source_maintenance,
                 )
             except BaseException as exc:
                 cleanup_errors.append(exc)
+        if source_maintenance is not None:
+            source_maintenance.close()
         for descriptor in (
             None if sealed is None else sealed.descriptor,
             None if interpreter is None else interpreter.descriptor,
@@ -92278,6 +92463,22 @@ def _post_admission_health_action(
             # the final receipt expires and maintenance/closeout loses its
             # live witness while these processes still hold custody.
             return "continue", "", 0
+        if (
+            prior_available
+            and current_available
+            and receipt.get("health_without_lane_admitted") is True
+            and receipt.get("lane_heartbeat_fresh") is False
+        ):
+            # Terminal task rows may predate this owner's lane startup. Apply
+            # the same bounded lane recovery as an unfinished board, keeping
+            # every source/corpus/owner check and the unhealthy receipt intact.
+            # Waiting for heartbeats supplies no completion or merge authority.
+            if _recent_live_work(receipt):
+                return "continue", "", 0
+            next_edges = unhealthy_edges + 1
+            if next_edges <= 2:
+                return "continue", "", next_edges
+            return "fail", "authoritative_terminal_not_admitted", next_edges
         return "fail", "authoritative_terminal_not_admitted", unhealthy_edges
     if receipt.get("healthy") is True:
         return "continue", "", 0

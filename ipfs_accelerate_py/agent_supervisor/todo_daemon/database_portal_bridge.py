@@ -1120,6 +1120,8 @@ DATABASE_PORTAL_ATTEMPT_BINDING_FIELDS: Final[frozenset[str]] = frozenset(
         "binding_id",
     }
 )
+# Share the producer's exact schema with source-reload activity verification.
+_DATABASE_PORTAL_ATTEMPT_BINDING_FIELDS = DATABASE_PORTAL_ATTEMPT_BINDING_FIELDS
 
 # Backward-compatible private alias for the local verifier.  The public
 # constant is also consumed by the implementation supervisor so the producer,
