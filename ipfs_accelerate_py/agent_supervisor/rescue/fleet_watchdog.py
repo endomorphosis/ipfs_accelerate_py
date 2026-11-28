@@ -1493,6 +1493,213 @@ def tick_board(board: dict[str, Any], state_root: Path, *, apply: bool = False,
         return state
 
 
+TASK_ROUTE_SCHEMA = "agent-supervisor/task-route-discovery@1"
+_CATALOGUE_MODULE = "ipfs_accelerate_py.agent_supervisor.rescue.native_catalogue_probe"
+_ROUTE_SCOPE = ("board_namespace", "plan_root_cid", "repository_tree_id", "population_sha256")
+
+
+def _configured_task_route(board: dict[str, Any]) -> dict[str, Any]:
+    """Parse the existing native probe declaration; never execute its argv.
+
+    A configured path is a candidate, not evidence of task membership or an
+    owner credential. Executor profiles are deliberately not used by lookup.
+    """
+    probe = board.get("probe")
+    argv = probe.get("argv") if type(probe) is dict else None
+    if (type(argv) is not list or not 4 <= len(argv) <= 64
+            or any(type(arg) is not str or not arg or len(arg) > 4096 for arg in argv)
+            or not Path(argv[0]).is_absolute()):
+        raise ValueError("invalid_native_probe")
+    try:
+        index = argv.index("-m")
+    except ValueError:
+        raise ValueError("invalid_native_probe") from None
+    if (not 1 <= index <= 5 or index + 1 >= len(argv)
+            or any(arg not in {"-B", "-I", "-P", "-E", "-s"} for arg in argv[1:index])
+            or argv[index + 1] != _CATALOGUE_MODULE):
+        raise ValueError("invalid_native_probe")
+    fields = {"--board": "board_id", "--database": "database_path",
+              "--population": "population_path", "--namespace": "board_namespace",
+              "--plan-root-cid": "plan_root_cid", "--repository-tree-id": "repository_tree_id",
+              "--population-sha256": "population_sha256", "--max-age-seconds": "max_age_seconds",
+              "--timeout-seconds": "timeout_seconds", "--executor-profile": "executor_profile",
+              "--executor-profile-bytes": "executor_profile_bytes",
+              "--executor-profile-sha256": "executor_profile_sha256"}
+    remaining = argv[index + 2:]
+    if len(remaining) % 2:
+        raise ValueError("invalid_native_probe")
+    selected: dict[str, Any] = {}
+    for flag, value in zip(remaining[::2], remaining[1::2]):
+        key = fields.get(flag)
+        if key is None or key in selected:
+            raise ValueError("invalid_native_probe")
+        selected[key] = value
+    required = {"board_id", "database_path", "population_path", *_ROUTE_SCOPE}
+    if not required.issubset(selected) or selected["board_id"] != board["id"]:
+        raise ValueError("invalid_native_probe")
+    for key in ("board_id", "board_namespace", "plan_root_cid", "repository_tree_id"):
+        if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,511}", selected[key]) is None:
+            raise ValueError("invalid_native_binding")
+    if re.fullmatch(r"[0-9a-f]{64}", selected["population_sha256"]) is None:
+        raise ValueError("invalid_native_binding")
+    if any(not Path(selected[key]).is_absolute() for key in ("database_path", "population_path")):
+        raise ValueError("invalid_native_path")
+    binding = board.get("native_catalogue_binding")
+    if type(binding) is not dict or any(binding.get(key) != selected[key] for key in _ROUTE_SCOPE):
+        raise ValueError("native_binding_mismatch")
+    for key, default, maximum in (("max_age_seconds", 180, 3600), ("timeout_seconds", 15, 30)):
+        try:
+            value = float(selected.get(key, default))
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("invalid_native_bound") from None
+        if not math.isfinite(value) or not 0 < value <= maximum:
+            raise ValueError("invalid_native_bound")
+        selected[key] = value
+    if "max_age_seconds" in binding:
+        age = binding["max_age_seconds"]
+        if type(age) not in (int, float) or age != selected["max_age_seconds"]:
+            raise ValueError("native_binding_mismatch")
+    executor = {"executor_profile", "executor_profile_bytes", "executor_profile_sha256"}
+    if executor.intersection(selected) and not executor.issubset(selected):
+        raise ValueError("incomplete_executor_descriptor")
+    return {key: value for key, value in selected.items() if key not in executor}
+
+
+def discover_task_routes(config: dict[str, Any], *, board_id: str | None = None) -> dict[str, Any]:
+    """List explicit native catalogue routes from operator configuration only."""
+    boards = config.get("boards") if type(config) is dict else None
+    if type(boards) is not list or not 1 <= len(boards) <= 32:
+        raise ValueError("one to 32 configured boards are required")
+    seen = set()
+    for board in boards:
+        identifier = board.get("id") if type(board) is dict else None
+        if (type(identifier) is not str or re.fullmatch(r"[A-Za-z0-9_-]{1,128}", identifier) is None
+                or identifier in seen):
+            raise ValueError("unique safe board identifiers are required")
+        seen.add(identifier)
+    if board_id is not None and board_id not in seen:
+        raise ValueError("selected board is not configured")
+    candidates = []
+    for board in boards:
+        if board_id is not None and board["id"] != board_id:
+            continue
+        candidate = {"board_id": board["id"]}
+        if board.get("probe_profile") != "native_catalogue":
+            candidate.update(status="unsupported", reason_code="not_native_catalogue")
+        else:
+            try:
+                candidate.update(status="configured", route=_configured_task_route(board))
+            except ValueError as error:
+                candidate.update(status="invalid", reason_code=str(error))
+        candidates.append(candidate)
+    return {"schema": TASK_ROUTE_SCHEMA, "scope": "configured_native_catalogue_populations",
+            "configured_only": True, "action_authority": False, "candidates": candidates}
+
+
+def _task_route_observation(route: dict[str, Any], report: dict[str, Any], task_cid: str) -> dict[str, Any]:
+    """Require the existing observer's fresh, exact bound snapshot."""
+    if type(report) is not dict or type(report.get("details")) is not dict:
+        raise ValueError("invalid_catalogue_report")
+    diagnostic = report["details"]["native_catalogue"]
+    if (type(diagnostic) is not dict or report.get("board_id") != route["board_id"]
+            or diagnostic.get("schema") != "native-catalogue-diagnostic/v1"
+            or any(diagnostic.get(key) != route[key] for key in _ROUTE_SCOPE)
+            or diagnostic.get("completion_authority") is not False
+            or diagnostic.get("fresh_read") is not True
+            or diagnostic.get("database_and_wal_metadata_unchanged") is not True):
+        raise ValueError("unverified_catalogue_snapshot")
+    observed = time.time()
+    for key in ("checked_at_epoch", "probe_observed_at_epoch"):
+        timestamp = diagnostic.get(key)
+        if (type(timestamp) not in (int, float) or not math.isfinite(timestamp)
+                or not 0 <= observed - timestamp <= route["max_age_seconds"]):
+            raise ValueError("stale_catalogue_snapshot")
+    store = {key: diagnostic[key] for key in
+             ("store_generation", "store_schema_revision", "database_uuid", "event_cursor")}
+    if (any(type(store[key]) is not int or store[key] < 1 for key in
+            ("store_generation", "store_schema_revision"))
+            or type(store["event_cursor"]) is not int or store["event_cursor"] < 0
+            or type(store["database_uuid"]) is not str or not store["database_uuid"]):
+        raise ValueError("invalid_catalogue_identity")
+    tasks = diagnostic["tasks"]
+    if (type(tasks) is not list or not 1 <= len(tasks) <= 1000
+            or type(diagnostic.get("task_count")) is not int
+            or diagnostic["task_count"] != len(tasks)
+            or any(type(task) is not dict for task in tasks)):
+        raise ValueError("invalid_task_population")
+    identifiers = [task["task_cid"] for task in tasks]
+    if (any(type(cid) is not str or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,511}", cid) is None
+            for cid in identifiers) or len(set(identifiers)) != len(identifiers)):
+        raise ValueError("invalid_task_population")
+    matches = [task for task in tasks if task["task_cid"] == task_cid]
+    observation = {"board_id": route["board_id"], "status": "not_in_configured_population",
+                   "checked_at_epoch": diagnostic["checked_at_epoch"], "store": store}
+    if matches:
+        task = matches[0]
+        if type(task["revision"]) is not int or task["revision"] < 0:
+            raise ValueError("invalid_task_revision")
+        if any(type(task[key]) is not str or not task[key] for key in
+               ("task_alias", "goal_cid", "plan_cid", "status")):
+            raise ValueError("invalid_task_identity")
+        observation.update(status="matched", task={key: task[key] for key in
+            ("task_cid", "task_alias", "goal_cid", "plan_cid", "status", "revision")})
+    return observation
+
+
+def resolve_task_route(config: dict[str, Any], task_cid: str, *, board_id: str | None = None,
+                       timeout_seconds: float = 30) -> dict[str, Any]:
+    """Locate an exact CID using the existing read-only catalogue observer.
+
+    Results identify a configured store and revision, never an owner/signer or
+    permission to claim, approve, train, repair or retry. Absence is scoped to
+    these sealed populations; it is not a fleet-wide nonexistence assertion.
+    """
+    if (type(task_cid) is not str
+            or re.fullmatch(r"b[a-z2-7]{8,511}", task_cid) is None):
+        raise ValueError("an exact lowercase base32 task CID is required")
+    if (type(timeout_seconds) not in (int, float) or not math.isfinite(timeout_seconds)
+            or not 0 < timeout_seconds <= 60):
+        raise ValueError("lookup timeout must be finite and at most 60 seconds")
+    discovery = discover_task_routes(config, board_id=board_id)
+    from .native_catalogue_probe import observe_native_catalogue
+    deadline = time.monotonic() + timeout_seconds
+    observations, matches = [], []
+    unavailable = False
+    for candidate in discovery["candidates"]:
+        if candidate["status"] == "unsupported":
+            continue
+        observation = {"board_id": candidate["board_id"], "status": "unavailable"}
+        if candidate["status"] == "invalid":
+            observation["reason_code"] = candidate["reason_code"]
+        else:
+            route = candidate["route"]
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                observation["reason_code"] = "lookup_deadline_exhausted"
+            else:
+                try:
+                    arguments = {key: route[key] for key in (*_ROUTE_SCOPE, "board_id", "max_age_seconds")}
+                    report = observe_native_catalogue(Path(route["database_path"]),
+                        Path(route["population_path"]), **arguments,
+                        timeout_seconds=min(route["timeout_seconds"], remaining))
+                    if time.monotonic() > deadline:
+                        raise ValueError("lookup_deadline_exhausted")
+                    observation = _task_route_observation(route, report, task_cid)
+                except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError):
+                    observation["reason_code"] = "catalogue_observation_unavailable"
+        observations.append(observation)
+        if observation["status"] == "matched":
+            matches.append({**observation, "route": candidate["route"]})
+        elif observation["status"] == "unavailable":
+            unavailable = True
+    status = ("ambiguous" if len(matches) > 1 else "unavailable" if unavailable or not observations
+              else "located" if matches else "not_in_configured_population")
+    return {"schema": TASK_ROUTE_SCHEMA, "scope": discovery["scope"], "task_cid": task_cid,
+            "status": status, "matches": matches, "observations": observations,
+            "candidates": discovery["candidates"], "action_authority": False,
+            "owner_identity_verified": False, "completion_authority": False}
+
+
 def load_config(path: Path) -> dict[str, Any]:
     config = read_json(path)
     boards = config.get("boards")
@@ -1590,7 +1797,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--once", action="store_true")
+    lookup = parser.add_mutually_exclusive_group()
+    lookup.add_argument("--list-task-routes", action="store_true",
+                        help="list configured native catalogue routes without reading a store")
+    lookup.add_argument("--resolve-task-cid",
+                        help="locate an exact task CID with the existing read-only catalogue probe")
+    parser.add_argument("--route-board", help="restrict task lookup to one configured board")
+    parser.add_argument("--lookup-timeout-seconds", type=float, default=30)
     args = parser.parse_args(argv)
+    if args.list_task_routes or args.resolve_task_cid is not None:
+        if args.apply or args.once:
+            parser.error("task route observation cannot apply repairs or run a watchdog cycle")
+        try:
+            # This branch precedes heartbeat, locks, repair configuration and
+            # state writes. Never invoke configured probe/repair argv here.
+            configured = read_json(args.config)
+            result = (discover_task_routes(configured, board_id=args.route_board)
+                      if args.list_task_routes else resolve_task_route(configured,
+                          args.resolve_task_cid, board_id=args.route_board,
+                          timeout_seconds=args.lookup_timeout_seconds))
+        except (OSError, ValueError, TypeError):
+            print(json.dumps({"schema": TASK_ROUTE_SCHEMA, "status": "unavailable",
+                              "reason_code": "invalid_task_route_configuration",
+                              "action_authority": False}), flush=True)
+            return 2
+        print(json.dumps(result, sort_keys=True), flush=True)
+        return 0 if args.list_task_routes or result["status"] == "located" else 2
+    if args.route_board is not None:
+        parser.error("--route-board requires a task route observation")
     config = load_config(args.config)
     from .systemd_heartbeat import SystemdHeartbeat
     heartbeat = SystemdHeartbeat.from_environment()

@@ -1263,3 +1263,47 @@ or bypass a required hosted check. Earlier partial-closure and failed attempts
 retain their original scope. Historical source is recoverable from the exact
 second parent; private primary edits and accepted deployed generations remain
 separate from this published candidate.
+
+## Locate a task without guessing its store
+
+An agent with an exact native task CID can discover routes from the watchdog's
+existing operator configuration. Listing routes reads only that configuration:
+
+```sh
+python -m ipfs_accelerate_py.agent_supervisor.rescue.fleet_watchdog \
+  --config /path/to/fleet.json --list-task-routes
+```
+
+Resolve membership with the existing bounded, read-only native catalogue probe:
+
+```sh
+python -m ipfs_accelerate_py.agent_supervisor.rescue.fleet_watchdog \
+  --config /path/to/fleet.json --resolve-task-cid "$TASK_CID" \
+  --route-board legal-ir-scientific --lookup-timeout-seconds 30
+```
+
+`--route-board` is optional. Without it, lookup checks every explicitly configured
+`native_catalogue` population, within one shared deadline. It parses the known
+probe declaration and crosschecks its namespace, plan, repository tree and
+population digest against `native_catalogue_binding`; it never executes the
+configured command. Legacy Markdown boards and other probe modes are reported
+separately and cannot be substituted for a native store. No recursive filesystem
+search, new registry, owner attachment, migration or repair is performed.
+
+A `located` result contains the configured database path, exact task CID,
+revision, plan/goal, store generation/database UUID and observed event cursor.
+Only fresh, scope-matched snapshots with unchanged database/WAL metadata qualify.
+Multiple matches are `ambiguous`; any unreadable or invalid native candidate
+prevents a unique result. `not_in_configured_population` applies only to the
+sealed populations observed, never to every task on the machine. Exit status is
+zero for listing or a located task, and two for unresolved lookup or invalid
+configuration. The discovery CLI branches before watchdog locks, heartbeat,
+repair scheduling and state writes; `--apply` and `--once` cannot be combined
+with discovery.
+
+The corresponding Python APIs are `discover_task_routes(config, board_id=...)`
+and `resolve_task_route(config, task_cid, board_id=..., timeout_seconds=...)`.
+A route is an observation, not an authenticated responsible actor or signer.
+The existing state owner must still admit the caller and verify the current task
+revision/scope before an owner-input handoff. Owner input, legal review, source
+custody, funding and training permissions retain their independent contracts.
