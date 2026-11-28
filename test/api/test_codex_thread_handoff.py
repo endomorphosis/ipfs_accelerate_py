@@ -2356,3 +2356,280 @@ class OwnerTransportFallbackTests(unittest.TestCase):
                             mod.codex_thread_handoff_main(args)
                 self.assertEqual(raised.exception.code, 2)
                 fallback.assert_not_called()
+
+
+class ReadOnlyCoordinationColdStartTests(unittest.TestCase):
+    """Real cold package/CLI entrypoints, with only fictional local IPC."""
+
+    _cold_bootstrap = r'''
+import importlib.abc
+import json
+import runpy
+import sys
+
+source_root, mode, encoded_arguments = sys.argv[1:]
+sys.path.insert(0, source_root)
+allowed_project = {
+    "ipfs_accelerate_py",
+    "ipfs_accelerate_py.cli_integrations",
+    "ipfs_accelerate_py.cli_integrations.openai_codex_cli_integration",
+}
+forbidden_roots = {
+    "torch", "transformers", "numpy", "tensorflow", "jax", "faiss",
+    "duckdb", "sqlite3", "ipfs_kit", "ipfs_kit_py", "ipfs_datasets_py",
+    "diskcache", "lmdb", "sqlalchemy", "pymongo", "redis",
+}
+forbidden_imports = []
+
+class MetadataOnlyImports(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        is_project = fullname == "ipfs_accelerate_py" or fullname.startswith("ipfs_accelerate_py.")
+        if ((is_project and fullname not in allowed_project)
+                or fullname.split(".", 1)[0] in forbidden_roots):
+            forbidden_imports.append(fullname)
+            raise AssertionError("cold metadata entrypoint imported " + fullname)
+        return None
+
+sys.meta_path.insert(0, MetadataOnlyImports())
+try:
+    if mode == "list":
+        import ipfs_accelerate_py.cli_integrations as package
+        print(json.dumps(package.list_cli_integrations(), sort_keys=True))
+    elif mode == "dir":
+        import ipfs_accelerate_py.cli_integrations as package
+        print(json.dumps(dir(package)))
+    elif mode == "factory":
+        import ipfs_accelerate_py.cli_integrations as package
+        factory = package.get_cli_integration_factory("openai_codex")
+        print(json.dumps({"callable": callable(factory)}))
+    elif mode == "cli":
+        sys.argv = ["openai_codex_cli_integration"] + json.loads(encoded_arguments)
+        runpy.run_module(
+            "ipfs_accelerate_py.cli_integrations.openai_codex_cli_integration",
+            run_name="__main__", alter_sys=True,
+        )
+    else:
+        raise AssertionError("unknown cold-process test mode")
+finally:
+    print("COLD_COORDINATION_GUARD=" + json.dumps({
+        "forbidden_imports": forbidden_imports,
+        "project_modules": sorted(name for name in sys.modules
+            if name == "ipfs_accelerate_py" or name.startswith("ipfs_accelerate_py.")),
+    }, sort_keys=True), file=sys.stderr)
+'''
+
+    @staticmethod
+    def _transport_error(method="read_thread"):
+        return (
+            "tool call error: tool call failed for `codex_tui/" + method + "`: "
+            "Transport send error: error sending request for url "
+            "(http://127.0.0.1:46743/mcp)"
+        )
+
+    def _cold(self, mode, arguments=()):
+        import subprocess
+        import sys
+
+        source_root = str(Path(mod.__file__).resolve().parents[2])
+        with tempfile.TemporaryDirectory(prefix="codex-cold-cwd-") as cold_cwd:
+            completed = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", self._cold_bootstrap,
+                 source_root, mode, json.dumps(list(arguments))],
+                cwd=cold_cwd, capture_output=True, text=True, timeout=10,
+                check=False,
+            )
+        prefix = "COLD_COORDINATION_GUARD="
+        guards = [line[len(prefix):] for line in completed.stderr.splitlines()
+                  if line.startswith(prefix)]
+        self.assertEqual(len(guards), 1, completed.stderr)
+        guard = json.loads(guards[0])
+        self.assertEqual(guard["forbidden_imports"], [], completed.stderr)
+        self.assertLessEqual(set(guard["project_modules"]), {
+            "ipfs_accelerate_py", "ipfs_accelerate_py.cli_integrations",
+            "ipfs_accelerate_py.cli_integrations.openai_codex_cli_integration",
+        })
+        if mode != "cli":
+            self.assertNotIn(
+                "ipfs_accelerate_py.cli_integrations.openai_codex_cli_integration",
+                guard["project_modules"],
+            )
+        return completed
+
+    def _fallback_arguments(self, socket_path, *, method="read_thread", error=None):
+        return [
+            "read-owner-fallback", "--socket-path", str(socket_path),
+            "--thread-id", "thread-1", "--expected-turn-id", "turn-1",
+            "--mcp-method", method, "--transport-error",
+            self._transport_error(method) if error is None else error,
+            "--timeout-seconds", "3", "--max-response-bytes", "262144",
+        ]
+
+    def _assert_no_authority(self, result):
+        self.assertIs(result["read_only"], True)
+        for key in (
+            "work_complete", "completion_authority", "completion_eligible",
+            "execution_granted", "claim_granted", "goal_status_changed",
+            "owner_custody_verified", "native_or_child_liveness_verified",
+            "budget_reset",
+        ):
+            self.assertIs(result[key], False, key)
+
+    def _actual_fictional_owner(self, *, turn_id, turn_status, thread_status):
+        import threading
+        from websockets.exceptions import ConnectionClosed
+        from websockets.sync.server import unix_serve
+
+        messages, server_errors = [], []
+
+        def handler(connection):
+            try:
+                while True:
+                    request = json.loads(connection.recv(timeout=5))
+                    messages.append(request)
+                    method = request.get("method")
+                    if method == "initialized":
+                        if "id" in request:
+                            raise AssertionError("initialized must be a notification")
+                        continue
+                    if method == "initialize":
+                        result = {}
+                    elif method == "thread/read":
+                        result = {"thread": {
+                            "id": "thread-1", "status": {"type": thread_status},
+                            "canAcceptDirectInput": thread_status != "active",
+                        }}
+                    elif method == "thread/turns/list":
+                        result = {"data": [{"id": turn_id, "status": turn_status}]}
+                    else:
+                        raise AssertionError("unexpected RPC method: " + str(method))
+                    connection.send(json.dumps({
+                        "jsonrpc": "2.0", "id": request["id"], "result": result,
+                    }))
+            except ConnectionClosed:
+                return
+            except BaseException as error:
+                server_errors.append(repr(error))
+
+        with tempfile.TemporaryDirectory(prefix="codex-cold-rpc-") as directory:
+            socket_path = Path(directory) / "fictional.sock"
+            with unix_serve(handler, path=str(socket_path), open_timeout=3, close_timeout=1) as server:
+                server_thread = threading.Thread(
+                    target=server.serve_forever,
+                    name="fictional-codex-metadata-server", daemon=False,
+                )
+                server_thread.start()
+                try:
+                    completed = self._cold("cli", self._fallback_arguments(socket_path))
+                finally:
+                    server.shutdown()
+                    server_thread.join(timeout=5)
+                self.assertFalse(server_thread.is_alive(), "fictional server must stop")
+            self.assertEqual(server_errors, [])
+        self.assertFalse(socket_path.exists(), "fictional socket must be removed")
+        self.assertEqual([row["method"] for row in messages], [
+            "initialize", "initialized", "thread/read", "thread/turns/list",
+        ])
+        self.assertEqual(messages[0]["params"], {
+            "clientInfo": {"name": "ipfs-accelerate-state-reader", "version": "1"},
+        })
+        self.assertEqual(messages[2]["params"], {
+            "threadId": "thread-1", "includeTurns": False,
+        })
+        self.assertEqual(messages[3]["params"], {
+            "threadId": "thread-1", "limit": 1, "sortDirection": "desc",
+        })
+        self.assertTrue(all("id" in messages[index] for index in (0, 2, 3)))
+        result = json.loads(completed.stdout)
+        self._assert_no_authority(result)
+        self._assert_no_authority(result["owner_result"])
+        self.assertIs(result["fallback_attempted"], True)
+        self.assertEqual(result["mcp_failure"]["error"], self._transport_error())
+        self.assertEqual(result["owner_handle"], {
+            "kind": "codex_turn", "thread_id": "thread-1", "turn_id": "turn-1",
+        })
+        return completed, result
+
+    def test_cold_package_list_is_metadata_only(self):
+        completed = self._cold("list")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        entries = json.loads(completed.stdout)
+        codex = [entry for entry in entries if entry["name"] == "openai_codex"]
+        self.assertEqual(len(codex), 1)
+        self.assertEqual(codex[0]["getter"], "get_openai_codex_cli_integration")
+
+    def test_cold_package_dir_does_not_resolve_exports(self):
+        completed = self._cold("dir")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        names = json.loads(completed.stdout)
+        self.assertIn("OpenAICodexCLIIntegration", names)
+        self.assertIn("BaseCLIWrapper", names)
+        self.assertIn("get_openai_codex_cli_integration", names)
+
+    def test_cold_package_factory_is_returned_without_invocation(self):
+        completed = self._cold("factory")
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(json.loads(completed.stdout), {"callable": True})
+
+    def test_cold_cli_help_needs_no_generation_or_storage(self):
+        completed = self._cold("cli", ["--help"])
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("usage:", completed.stdout)
+        self.assertIn("handoff", completed.stdout)
+
+    def test_cold_fallback_unsupported_method_is_refused_before_rpc(self):
+        with tempfile.TemporaryDirectory(prefix="codex-cold-absent-") as directory:
+            completed = self._cold("cli", self._fallback_arguments(
+                Path(directory) / "never-created.sock", method="turn/start",
+            ))
+        self.assertEqual(completed.returncode, 2, completed.stderr)
+        self.assertEqual(completed.stdout, "")
+        self.assertIn("invalid choice", completed.stderr)
+
+    def test_cold_fallback_malformed_failure_never_attempts_rpc(self):
+        with tempfile.TemporaryDirectory(prefix="codex-cold-absent-") as directory:
+            completed = self._cold("cli", self._fallback_arguments(
+                Path(directory) / "never-created.sock", error="MCP request unavailable",
+            ))
+        self.assertEqual(completed.returncode, 2, completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["reason"], "not_read_transport_unavailability")
+        self.assertIs(result["fallback_attempted"], False)
+        self._assert_no_authority(result)
+
+    def test_cold_fallback_missing_socket_stays_unknown(self):
+        with tempfile.TemporaryDirectory(prefix="codex-cold-absent-") as directory:
+            completed = self._cold("cli", self._fallback_arguments(
+                Path(directory) / "never-created.sock",
+            ))
+        self.assertEqual(completed.returncode, 1, completed.stderr)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["fallback_state"], "unavailable")
+        self.assertEqual(result["action"], "reobserve_same_owner_handle")
+        self.assertEqual(result["owner_result"]["dependency_state"], "unknown")
+        self._assert_no_authority(result)
+
+    def test_cold_fallback_active_owner_reads_only_actual_rpc(self):
+        completed, result = self._actual_fictional_owner(
+            turn_id="turn-1", turn_status="inProgress", thread_status="active",
+        )
+        self.assertEqual(completed.returncode, 4, completed.stderr)
+        self.assertEqual(result["fallback_state"], "observed")
+        self.assertEqual(result["action"], "await_owner_result")
+        self.assertEqual(result["owner_result"]["dependency_state"], "owner_turn_in_progress")
+
+    def test_cold_fallback_terminal_owner_requires_result_reconciliation(self):
+        completed, result = self._actual_fictional_owner(
+            turn_id="turn-1", turn_status="completed", thread_status="idle",
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(result["action"], "reconcile_owner_result")
+        self.assertEqual(result["owner_result"]["dependency_state"], "owner_turn_terminal")
+
+    def test_cold_fallback_changed_owner_preserves_expected_turn(self):
+        completed, result = self._actual_fictional_owner(
+            turn_id="turn-2", turn_status="inProgress", thread_status="active",
+        )
+        self.assertEqual(completed.returncode, 3, completed.stderr)
+        self.assertEqual(result["action"], "reconcile_owner_binding")
+        self.assertEqual(result["owner_result"]["dependency_state"], "owner_turn_changed")
+        self.assertEqual(result["owner_result"]["observation"]["latest_turn"]["id"], "turn-2")
