@@ -69,39 +69,6 @@ import importlib
 import warnings
 from typing import Any, Callable, Dict, List, Optional, TypedDict
 
-from .base_cli_wrapper import (
-    BaseCLIWrapper,
-    parse_argv_override,
-    resolve_command_override_from_env,
-)
-from .dual_mode_wrapper import DualModeWrapper, detect_cli_tool
-from .api_key_pool import ApiKeyPool
-from .github_cli_integration import GitHubCLIIntegration, get_github_cli_integration
-from .copilot_cli_integration import CopilotCLIIntegration, get_copilot_cli_integration
-from .vscode_cli_integration import VSCodeCLIIntegration, get_vscode_cli_integration
-from .openai_codex_cli_integration import (
-    OpenAICodexCLIIntegration,
-    get_openai_codex_cli_integration,
-)
-from .claude_code_cli_integration import (
-    ClaudeCodeCLIIntegration,
-    get_claude_code_cli_integration,
-)
-from .gemini_cli_integration import GeminiCLIIntegration, get_gemini_cli_integration
-from .huggingface_cli_integration import (
-    HuggingFaceCLIIntegration,
-    get_huggingface_cli_integration,
-)
-from .vastai_cli_integration import VastAICLIIntegration, get_vastai_cli_integration
-from .groq_cli_integration import GroqCLIIntegration, get_groq_cli_integration
-from .xai_grok_cli_integration import XAIGrokCLIIntegration, get_xai_grok_cli_integration
-from .meta_ai_cli_integration import MetaAICLIIntegration, get_meta_ai_cli_integration
-from .goose_cli_integration import GooseCLIIntegration, get_goose_cli_integration
-from .muse_code_cli_integration import (
-    MuseCodeCLIIntegration,
-    get_muse_code_cli_integration,
-)
-
 __all__ = [
     # Base classes
     "BaseCLIWrapper",
@@ -278,6 +245,41 @@ _CLI_INTEGRATION_REGISTRY: tuple[CLIIntegrationMeta, ...] = (
         "command_contract": "muse exec",
     },
 )
+
+
+# Public wrappers retain their existing owners; resolving a named export is the
+# point where its provider is imported. Pure registry discovery stays isolated.
+_LAZY_EXPORTS = {
+    "BaseCLIWrapper": (".base_cli_wrapper", "BaseCLIWrapper"),
+    "parse_argv_override": (".base_cli_wrapper", "parse_argv_override"),
+    "resolve_command_override_from_env": (".base_cli_wrapper", "resolve_command_override_from_env"),
+    "DualModeWrapper": (".dual_mode_wrapper", "DualModeWrapper"),
+    "detect_cli_tool": (".dual_mode_wrapper", "detect_cli_tool"),
+    "ApiKeyPool": (".api_key_pool", "ApiKeyPool"),
+}
+for _entry in _CLI_INTEGRATION_REGISTRY:
+    for _export in ("class_name", "getter"):
+        _LAZY_EXPORTS[_entry[_export]] = (_entry["module"], _entry[_export])
+del _entry, _export
+
+
+def __getattr__(name: str) -> Any:
+    """Load an existing public wrapper or utility only when requested."""
+    try:
+        module_name, attribute_name = _LAZY_EXPORTS[name]
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+    canonical_prefix = "ipfs_accelerate_py.cli_integrations."
+    if module_name.startswith(canonical_prefix):
+        module_name = "." + module_name[len(canonical_prefix):]
+    value = getattr(importlib.import_module(module_name, __name__), attribute_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> List[str]:
+    """Keep lazy public exports visible to normal module introspection."""
+    return sorted(set(globals()) | set(_LAZY_EXPORTS))
 
 
 def list_cli_integrations() -> List[Dict[str, Any]]:
