@@ -1592,11 +1592,12 @@ def discover_task_routes(config: dict[str, Any], *, board_id: str | None = None)
             except ValueError as error:
                 candidate.update(status="invalid", reason_code=str(error))
         candidates.append(candidate)
-    return {"schema": TASK_ROUTE_SCHEMA, "scope": "configured_native_catalogue_populations",
+    return {"schema": TASK_ROUTE_SCHEMA, "scope": "configured_native_authored_task_populations",
             "configured_only": True, "action_authority": False, "candidates": candidates}
 
 
-def _task_route_observation(route: dict[str, Any], report: dict[str, Any], task_cid: str) -> dict[str, Any]:
+def _task_route_observation(route: dict[str, Any], report: dict[str, Any], task_cid: str,
+                            *, observed_at: float | None = None) -> dict[str, Any]:
     """Require the existing observer's fresh, exact bound snapshot."""
     if type(report) is not dict or type(report.get("details")) is not dict:
         raise ValueError("invalid_catalogue_report")
@@ -1608,7 +1609,7 @@ def _task_route_observation(route: dict[str, Any], report: dict[str, Any], task_
             or diagnostic.get("fresh_read") is not True
             or diagnostic.get("database_and_wal_metadata_unchanged") is not True):
         raise ValueError("unverified_catalogue_snapshot")
-    observed = time.time()
+    observed = time.time() if observed_at is None else observed_at
     for key in ("checked_at_epoch", "probe_observed_at_epoch"):
         timestamp = diagnostic.get(key)
         if (type(timestamp) not in (int, float) or not math.isfinite(timestamp)
@@ -1663,8 +1664,7 @@ def resolve_task_route(config: dict[str, Any], task_cid: str, *, board_id: str |
     discovery = discover_task_routes(config, board_id=board_id)
     from .native_catalogue_probe import observe_native_catalogue
     deadline = time.monotonic() + timeout_seconds
-    observations, matches = [], []
-    unavailable = False
+    observations, validated = [], []
     for candidate in discovery["candidates"]:
         if candidate["status"] == "unsupported":
             continue
@@ -1685,17 +1685,34 @@ def resolve_task_route(config: dict[str, Any], task_cid: str, *, board_id: str |
                     if time.monotonic() > deadline:
                         raise ValueError("lookup_deadline_exhausted")
                     observation = _task_route_observation(route, report, task_cid)
+                    validated.append((observation, route, report))
                 except (OSError, ValueError, TypeError, KeyError, IndexError, RecursionError):
                     observation["reason_code"] = "catalogue_observation_unavailable"
         observations.append(observation)
-        if observation["status"] == "matched":
-            matches.append({**observation, "route": candidate["route"]})
-        elif observation["status"] == "unavailable":
-            unavailable = True
+    # Every usable match AND absence must still be fresh at a single final
+    # clock. A later board can outwait an earlier board's declared max age.
+    final_observed_at = time.time()
+    deadline_exhausted = time.monotonic() > deadline
+    for observation, route, report in validated:
+        try:
+            if deadline_exhausted:
+                raise ValueError("lookup_deadline_exhausted")
+            _task_route_observation(route, report, task_cid, observed_at=final_observed_at)
+        except (ValueError, TypeError, KeyError, IndexError, RecursionError):
+            observation.clear()
+            observation.update(board_id=route["board_id"], status="unavailable",
+                               reason_code="catalogue_not_current_at_lookup_completion")
+    matches = [{**observation, "route": candidate["route"]}
+               for candidate in discovery["candidates"] for observation in observations
+               if observation["board_id"] == candidate["board_id"] and observation["status"] == "matched"]
+    unavailable = any(observation["status"] == "unavailable" for observation in observations)
     status = ("ambiguous" if len(matches) > 1 else "unavailable" if unavailable or not observations
               else "located" if matches else "not_in_configured_population")
     return {"schema": TASK_ROUTE_SCHEMA, "scope": discovery["scope"], "task_cid": task_cid,
             "status": status, "matches": matches, "observations": observations,
+            "checked_at_epoch": final_observed_at,
+            "absence_scope": "declared_authored_tasks_only",
+            "dependency_boundary_membership_evaluated": False,
             "candidates": discovery["candidates"], "action_authority": False,
             "owner_identity_verified": False, "completion_authority": False}
 
@@ -1811,7 +1828,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             # This branch precedes heartbeat, locks, repair configuration and
             # state writes. Never invoke configured probe/repair argv here.
-            configured = read_json(args.config)
+            configured = read_json_object(args.config, reject_duplicate_keys=True)
             result = (discover_task_routes(configured, board_id=args.route_board)
                       if args.list_task_routes else resolve_task_route(configured,
                           args.resolve_task_cid, board_id=args.route_board,

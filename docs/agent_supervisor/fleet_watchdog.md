@@ -1293,9 +1293,16 @@ search, new registry, owner attachment, migration or repair is performed.
 A `located` result contains the configured database path, exact task CID,
 revision, plan/goal, store generation/database UUID and observed event cursor.
 Only fresh, scope-matched snapshots with unchanged database/WAL metadata qualify.
+All usable snapshots are checked again at one final clock after every board
+returns; a slow later probe cannot leave an expired match or absence usable.
 Multiple matches are `ambiguous`; any unreadable or invalid native candidate
 prevents a unique result. `not_in_configured_population` applies only to the
-sealed populations observed, never to every task on the machine. Exit status is
+declared authored-task populations observed, never to every task on the machine
+or to the diagnostic's separately observed dependency-boundary tasks. Results
+explicitly report `absence_scope=declared_authored_tasks_only` and
+`dependency_boundary_membership_evaluated=false`. CLI discovery rejects duplicate
+JSON keys, including nested keys; ordinary watchdog decoding is unchanged.
+Exit status is
 zero for listing or a located task, and two for unresolved lookup or invalid
 configuration. The discovery CLI branches before watchdog locks, heartbeat,
 repair scheduling and state writes; `--apply` and `--once` cannot be combined

@@ -301,6 +301,54 @@ def test_shared_deadline_exhaustion_never_starts_the_next_native_observer(tmp_pa
     assert result["observations"][1]["reason_code"] == "lookup_deadline_exhausted"
 
 
+@pytest.mark.parametrize("earlier_membership", ["matched", "absent"])
+def test_later_probe_cannot_retain_an_expired_earlier_match_or_absence(tmp_path, monkeypatch, earlier_membership):
+    boards = [_board(tmp_path), _board(tmp_path, "other-board")]
+    boards[0]["native_catalogue_binding"]["max_age_seconds"] = 5
+    _flag(boards[0], "--max-age-seconds", "5")
+    wall_clock, elapsed, calls = [NOW], [100.0], []
+    monkeypatch.setattr(fleet.time, "time", lambda: wall_clock[0])
+    monkeypatch.setattr(fleet.time, "monotonic", lambda: elapsed[0])
+
+    def observe(database_path, population_path, **kwargs):
+        calls.append(kwargs["board_id"])
+        if kwargs["board_id"] == boards[0]["id"]:
+            return _sample(boards[0], task_cid=TASK_CID if earlier_membership == "matched" else "baguqeeraother")
+        wall_clock[0] = NOW + 6
+        elapsed[0] = 101.0  # Within the shared deadline, but the first read is now stale.
+        sample = _sample(boards[1], task_cid="baguqeeraother")
+        for key in ("checked_at_epoch", "probe_observed_at_epoch"):
+            sample["details"]["native_catalogue"][key] = wall_clock[0]
+        return sample
+
+    monkeypatch.setattr(probe, "observe_native_catalogue", observe)
+    result = fleet.resolve_task_route(_config(tmp_path, *boards), TASK_CID, timeout_seconds=10)
+    assert calls == [board["id"] for board in boards]
+    assert result["status"] == "unavailable" and result["matches"] == []
+    assert result["observations"][0]["status"] == "unavailable"
+
+
+def test_dependency_boundary_occurrence_is_not_authored_membership_or_worldwide_absence(tmp_path, monkeypatch):
+    board = _board(tmp_path)
+    sample = _sample(board, task_cid="baguqeeraauthoredother")
+    sample["details"]["native_catalogue"]["dependency_boundary"] = {
+        "schema": "native-observational-dependency-graph/v1",
+        "observed_task_count": 1,
+        "observed_tasks": [{"task_cid": TASK_CID, "task_alias": "LIR-BOUNDARY",
+                            "status": "blocked", "revision": 7,
+                            "observation_role": "direct_prerequisite"}],
+        "completion_authority": False, "dispatch_authority": False,
+        "observed_task_completion_established": False,
+    }
+    _observer(monkeypatch, [board], {board["id"]: sample})
+    result = fleet.resolve_task_route(_config(tmp_path, board), TASK_CID)
+    assert result["status"] == "not_in_configured_population" and result["matches"] == []
+    assert result["scope"] == "configured_native_authored_task_populations"
+    assert result["absence_scope"] == "declared_authored_tasks_only"
+    assert result["dependency_boundary_membership_evaluated"] is False
+    assert result["owner_identity_verified"] is result["completion_authority"] is False
+
+
 @pytest.mark.parametrize("mutation", [
     "report_list", "details_list", "diagnostic_list", "tasks_mapping", "task_not_object",
     "duplicate_cid", "task_count_mismatch", "missing_task_cid", "empty_task_cid",
@@ -330,23 +378,66 @@ def test_malformed_reports_and_duplicate_population_cids_refuse_location(tmp_pat
 @pytest.mark.parametrize("mode", ["list", "resolve"])
 def test_cli_read_route_branch_precedes_state_locks_heartbeat_and_load_config(tmp_path, monkeypatch, capsys, mode):
     config = _config(tmp_path)
-    reads = []
-    def read(path):
-        reads.append(path)
-        return config
-    monkeypatch.setattr(fleet, "read_json", read)
+    config_path = tmp_path / "fictional-config.json"
+    config_path.write_text(json.dumps(config))
+    before = config_path.read_bytes()
+    strict_reader, reads = fleet.read_json_object, []
+    def read(path, *, reject_duplicate_keys=False):
+        reads.append((path, reject_duplicate_keys))
+        return strict_reader(path, reject_duplicate_keys=reject_duplicate_keys)
+    monkeypatch.setattr(fleet, "read_json_object", read)
+    monkeypatch.setattr(fleet, "read_json", lambda *a, **k: pytest.fail("permissive config reader entered"))
     for name in ("load_config", "lock", "run_cycle", "write_json", "write_ducklake_fleet_health"):
         monkeypatch.setattr(fleet, name, lambda *a, **k: pytest.fail("stateful watchdog path entered"))
     from ipfs_accelerate_py.agent_supervisor.rescue import systemd_heartbeat
     monkeypatch.setattr(systemd_heartbeat.SystemdHeartbeat, "from_environment",
                         lambda *a, **k: pytest.fail("heartbeat must not start for route reads"))
     _observer(monkeypatch, config["boards"])
-    argv = ["--config", str(tmp_path / "fictional-config.json"), "--route-board", config["boards"][0]["id"]]
+    argv = ["--config", str(config_path), "--route-board", config["boards"][0]["id"]]
     argv += ["--list-task-routes"] if mode == "list" else ["--resolve-task-cid", TASK_CID]
     assert fleet.main(argv) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["candidates"][0]["status"] == "configured" if mode == "list" else output["status"] == "located"
-    assert len(reads) == 1 and not Path(config["state_dir"]).exists()
+    assert reads == [(config_path, True)] and not Path(config["state_dir"]).exists()
+    assert config_path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["list", "resolve"])
+@pytest.mark.parametrize("duplicate_location", ["top_level", "nested_binding"])
+def test_cli_rejects_actual_duplicate_json_keys_before_observation_or_state(tmp_path, monkeypatch, capsys, mode, duplicate_location):
+    config = _config(tmp_path)
+    raw = json.dumps(config)
+    if duplicate_location == "top_level":
+        raw = '{"boards": [], ' + raw[1:]
+    else:
+        original = '"board_namespace": "fictional-world-law"'
+        assert original in raw
+        raw = raw.replace(original, '"board_namespace": "discarded-other", ' + original, 1)
+    config_path = tmp_path / "duplicate-config.json"
+    config_path.write_text(raw)
+    before = config_path.read_bytes()
+    for name in ("read_json", "load_config", "lock", "run_cycle", "write_json", "write_ducklake_fleet_health"):
+        monkeypatch.setattr(fleet, name, lambda *a, **k: pytest.fail("duplicate config entered watchdog state"))
+    from ipfs_accelerate_py.agent_supervisor.rescue import systemd_heartbeat
+    monkeypatch.setattr(systemd_heartbeat.SystemdHeartbeat, "from_environment",
+                        lambda *a, **k: pytest.fail("duplicate config started heartbeat"))
+    monkeypatch.setattr(probe, "observe_native_catalogue",
+                        lambda *a, **k: pytest.fail("duplicate config started catalogue observation"))
+    options = ["--list-task-routes"] if mode == "list" else ["--resolve-task-cid", TASK_CID]
+    assert fleet.main(["--config", str(config_path), *options]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "unavailable" and result["action_authority"] is False
+    assert not Path(config["state_dir"]).exists() and config_path.read_bytes() == before
+
+
+def test_shared_json_reader_default_retains_legacy_last_key_behavior(tmp_path):
+    path = tmp_path / "legacy-json.json"
+    path.write_text('{"value": 1, "value": 2, "nested": {"value": 3, "value": 4}}')
+    before = path.read_bytes()
+    assert fleet.read_json_object(path) == {"value": 2, "nested": {"value": 4}}
+    with pytest.raises(ValueError):
+        fleet.read_json_object(path, reject_duplicate_keys=True)
+    assert path.read_bytes() == before
 
 
 @pytest.mark.parametrize("options", [
@@ -356,6 +447,7 @@ def test_cli_read_route_branch_precedes_state_locks_heartbeat_and_load_config(tm
 ])
 def test_cli_rejects_apply_and_conflicting_route_modes_before_config_or_state(tmp_path, monkeypatch, options):
     monkeypatch.setattr(fleet, "read_json", lambda *a, **k: pytest.fail("invalid options must not read config"))
+    monkeypatch.setattr(fleet, "read_json_object", lambda *a, **k: pytest.fail("invalid options must not read config"))
     monkeypatch.setattr(fleet, "load_config", lambda *a, **k: pytest.fail("invalid options entered watchdog"))
     with pytest.raises(SystemExit) as caught:
         fleet.main(["--config", str(tmp_path / "unused.json"), *options])

@@ -95,7 +95,7 @@ def _owner_writer_custody(board: Mapping[str, Any], owner_status: Mapping[str, A
     )}
 
 
-def read_json_object(path: Path) -> dict[str, Any]:
+def read_json_object(path: Path, *, reject_duplicate_keys: bool = False) -> dict[str, Any]:
     """Read one bounded regular-file object, preserving failures for strict callers."""
     descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
@@ -118,7 +118,20 @@ def read_json_object(path: Path) -> dict[str, Any]:
             raise ValueError(f"JSON file changed or exceeded read bound: {path}")
     finally:
         os.close(descriptor)
-    payload = json.loads(raw.decode("utf-8"))
+    def unique_pairs(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate JSON key")
+            value[key] = item
+        return value
+
+    def reject_constant(_value):
+        raise ValueError("nonfinite JSON number")
+
+    options = ({"object_pairs_hook": unique_pairs, "parse_constant": reject_constant}
+               if reject_duplicate_keys else {})
+    payload = json.loads(raw.decode("utf-8"), **options)
     if not isinstance(payload, dict):
         raise ValueError(f"expected JSON object: {path}")
     return payload

@@ -92,7 +92,7 @@ def test_task_route_locates_exact_cid_in_real_readonly_catalogue(catalogue):
 
     assert result["status"] == "located", result
     assert result["task_cid"] == TASK_CID
-    assert result["scope"] == "configured_native_catalogue_populations"
+    assert result["scope"] == "configured_native_authored_task_populations"
     assert len(result["matches"]) == len(result["observations"]) == 1
     match = result["matches"][0]
     assert match["status"] == "matched"
@@ -148,7 +148,9 @@ def test_task_route_absence_is_population_scoped_and_never_matches_alias(catalog
 
     assert result["status"] == "not_in_configured_population", result
     assert result["task_cid"] == ABSENT_CID
-    assert result["scope"] == "configured_native_catalogue_populations"
+    assert result["scope"] == "configured_native_authored_task_populations"
+    assert result["absence_scope"] == "declared_authored_tasks_only"
+    assert result["dependency_boundary_membership_evaluated"] is False
     assert result["matches"] == []
     assert len(result["observations"]) == 1
     observation = result["observations"][0]
