@@ -37,3 +37,41 @@ TCP listener setup and external provider are test doubles; this does not qualify
 a live native deployment or unlimited-history/high-volume availability. Historical
 PCTDD diagnostic files alone do not establish owner receipt lineage, and missing
 structured codes cannot be reconstructed from those files by this reader.
+
+## Owner-input recovery when a coordinator is unavailable
+
+The database daemon can consume the existing DuckDB owner inbox before claiming
+new work. Configure an explicit `owner_input_owner_id` and bounded,
+idempotent `owner_input_handler`. The default remains disabled. An unavailable
+notification transport does not require a second task queue or a coordinator
+restart: the addressed request is already durable in the existing intent store.
+
+`DatabaseTaskSource.consume_owner_input_handoffs(...)` reads a bounded ordered
+batch and rechecks each task and active handoff before notifying. A handler must
+return exactly `True` to acknowledge a notification. A failure, timeout,
+exception, or other result retains the failed event. A retry uses the same
+`delivery_id`, bound to the request, event, input digest and store scope. A
+handler must deduplicate that ID and use a finite transport timeout; delivery
+is at least once if a process dies after sending but before saving its cursor.
+Exception messages and transport arguments do not enter recovery status. The
+handler runs synchronously: the supplied transport must enforce its own finite
+timeout. The daemon does not preempt an arbitrary hanging callback.
+
+The daemon retains the acknowledged cursor and bounded retry backoff in its
+existing execution metadata. Restart reads that checkpoint instead of inventing
+a new request. Store UUID/generation checks keep a cursor from crossing into a
+different source epoch. Missing identity or a malformed checkpoint refuses
+delivery without resetting the cursor. Existing attempts retain custody
+priority, and a notification that returns or raises a delivery failure does not
+suppress independent ready work.
+
+Requests for completed tasks or changed task specifications are skipped. The
+notification is coordination data, with action and completion authority false;
+it does not clear a block, claim a task, select a model, approve a source, or
+establish a legal interpretation. Responses still use recorded current owner
+evidence and the existing `observe_owner_input(...)` validation path. Receivers
+must revalidate authority before acting; notification sampling is not an atomic
+execution fence. The consumer's optional `delivery_scope` is caller metadata;
+only the daemon's existing store-binding checks authenticate the cursor scope.
+No guessed owner or taskless fallback is admitted. A failed Quack owner mutation
+is never retried through an alternate writer by this notification consumer.
