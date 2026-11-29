@@ -13,6 +13,7 @@ import pytest
 
 from ipfs_accelerate_py.agent_supervisor.rescue import fleet_watchdog as fleet
 from ipfs_accelerate_py.agent_supervisor.rescue import native_catalogue_probe as probe
+from ipfs_accelerate_py.agent_supervisor.rescue.live_board_probe import MAX_JSON_BYTES
 
 
 MODULE = "ipfs_accelerate_py.agent_supervisor.rescue.native_catalogue_probe"
@@ -438,6 +439,31 @@ def test_shared_json_reader_default_retains_legacy_last_key_behavior(tmp_path):
     with pytest.raises(ValueError):
         fleet.read_json_object(path, reject_duplicate_keys=True)
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["list", "resolve"])
+def test_cli_reports_excessive_json_nesting_without_observation_or_state(tmp_path, monkeypatch, capsys, mode):
+    config = _config(tmp_path)
+    depth = 10_000  # Bounded bytes; exceeds Python 3.12's separate C decoder limit.
+    raw = '{"boards": [], "nested": ' + '[' * depth + '0' + ']' * depth + '}'
+    assert len(raw.encode("utf-8")) < MAX_JSON_BYTES
+    config_path = tmp_path / "deeply-nested-config.json"
+    config_path.write_text(raw)
+    before = config_path.read_bytes()
+    with pytest.raises(RecursionError):
+        fleet.read_json_object(config_path, reject_duplicate_keys=True)
+    for name in ("read_json", "load_config", "lock", "run_cycle", "write_json", "write_ducklake_fleet_health"):
+        monkeypatch.setattr(fleet, name, lambda *a, **k: pytest.fail("nested config entered watchdog state"))
+    from ipfs_accelerate_py.agent_supervisor.rescue import systemd_heartbeat
+    monkeypatch.setattr(systemd_heartbeat.SystemdHeartbeat, "from_environment",
+                        lambda *a, **k: pytest.fail("nested config started heartbeat"))
+    monkeypatch.setattr(probe, "observe_native_catalogue",
+                        lambda *a, **k: pytest.fail("nested config started catalogue observation"))
+    options = ["--list-task-routes"] if mode == "list" else ["--resolve-task-cid", TASK_CID]
+    assert fleet.main(["--config", str(config_path), *options]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "unavailable" and result["action_authority"] is False
+    assert not Path(config["state_dir"]).exists() and config_path.read_bytes() == before
 
 
 @pytest.mark.parametrize("options", [
