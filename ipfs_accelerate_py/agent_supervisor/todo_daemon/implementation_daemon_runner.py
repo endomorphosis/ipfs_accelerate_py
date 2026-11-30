@@ -11,7 +11,7 @@ import signal
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -30,6 +30,25 @@ from ..runtime.configured_board_live_capsule import (
 DAEMON_HOOK_TIMEOUT_ENV = "IPFS_ACCELERATE_AGENT_DAEMON_HOOK_TIMEOUT_SECONDS"
 DEFAULT_DAEMON_HOOK_TIMEOUT_SECONDS = 60.0
 IDLE_DAEMON_PASS_LOG_INTERVAL_SECONDS = 300.0
+
+
+def _owner_input_recovery_kwargs(
+    owner_input_owner_id: str | None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None,
+    owner_input_retry_seconds: int,
+) -> dict[str, Any]:
+    """Forward explicit settings without importing a daemon or delivery target."""
+    if ((owner_input_owner_id is None
+         or (type(owner_input_owner_id) is str and owner_input_owner_id == ""))
+            and owner_input_handler is None
+            and type(owner_input_retry_seconds) is int
+            and owner_input_retry_seconds == 30):
+        return {}
+    return {
+        "owner_input_owner_id": owner_input_owner_id,
+        "owner_input_handler": owner_input_handler,
+        "owner_input_retry_seconds": owner_input_retry_seconds,
+    }
 
 
 def daemon_pass_is_idle(result: Mapping[str, Any]) -> bool:
@@ -162,6 +181,11 @@ class ConfiguredImplementationDaemonRunner:
     default_objective_path: Path | None = None
     default_objective_bundle_dir: Path | None = None
     pass_complete_message: str = "Portal implementation daemon pass complete: %s"
+    owner_input_owner_id: str | None = None
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = field(
+        default=None, repr=False,
+    )
+    owner_input_retry_seconds: int = 30
 
     def run_configured(
         self,
@@ -182,6 +206,10 @@ class ConfiguredImplementationDaemonRunner:
             default_objective_bundle_dir=self.default_objective_bundle_dir,
             hooks=hooks,
             pass_complete_message=pass_complete_message or self.pass_complete_message,
+            **_owner_input_recovery_kwargs(
+                self.owner_input_owner_id, self.owner_input_handler,
+                self.owner_input_retry_seconds,
+            ),
         )
 
     def run_configured_from_paths(
@@ -464,6 +492,9 @@ def build_configured_implementation_daemon_runner(
     default_objective_path: Path | str | None = None,
     default_objective_bundle_dir: Path | str | None = None,
     pass_complete_message: str = "Portal implementation daemon pass complete: %s",
+    owner_input_owner_id: str | None = None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+    owner_input_retry_seconds: int = 30,
 ) -> ConfiguredImplementationDaemonRunner:
     """Build reusable daemon runner wiring bound to a project repository."""
 
@@ -487,6 +518,9 @@ def build_configured_implementation_daemon_runner(
             Path(default_objective_bundle_dir) if default_objective_bundle_dir is not None else None
         ),
         pass_complete_message=pass_complete_message,
+        **_owner_input_recovery_kwargs(
+            owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+        ),
     )
 
 
@@ -500,6 +534,9 @@ def build_namespace_configured_implementation_daemon_runner(
     default_objective_path: Path | str | None = None,
     default_objective_bundle_dir: Path | str | None = None,
     pass_complete_message: str = "Portal implementation daemon pass complete: %s",
+    owner_input_owner_id: str | None = None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+    owner_input_retry_seconds: int = 30,
 ) -> ConfiguredImplementationDaemonRunner:
     """Build a configured daemon runner using conventional namespace defaults."""
 
@@ -515,6 +552,9 @@ def build_namespace_configured_implementation_daemon_runner(
             else namespace_paths.objective_bundle_dir
         ),
         pass_complete_message=pass_complete_message,
+        **_owner_input_recovery_kwargs(
+            owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+        ),
     )
 
 
@@ -548,6 +588,9 @@ def build_namespace_daemon_bootstrap_runner(
     llm_merge_resolver_command: DaemonMergeResolverCommand = "",
     worktree_submodule_paths: Sequence[str] | None = None,
     run_pass_complete_message: str | None = None,
+    owner_input_owner_id: str | None = None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+    owner_input_retry_seconds: int = 30,
 ) -> ConfiguredDaemonBootstrapRunner:
     """Build a namespace-scoped daemon bootstrap runner with reusable defaults."""
 
@@ -560,6 +603,9 @@ def build_namespace_daemon_bootstrap_runner(
         default_objective_path=default_objective_path,
         default_objective_bundle_dir=default_objective_bundle_dir,
         pass_complete_message=pass_complete_message,
+        **_owner_input_recovery_kwargs(
+            owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+        ),
     )
     effective_worktree_submodule_paths = (
         tuple(worktree_submodule_paths)
@@ -1503,17 +1549,29 @@ def build_portal_implementation_daemon_from_args(
     configured_board_live_admission: (
         ConfiguredBoardLiveCapsuleAdmission | None
     ) = None,
+    owner_input_owner_id: str | None = None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+    owner_input_retry_seconds: int = 30,
 ) -> tuple[object, ImplementationDaemonRunContext]:
     """Build a portal or database implementation daemon from parsed CLI args."""
 
     from .implementation_daemon import (
         DEFAULT_IMPLEMENTATION_TIMEOUT_SECONDS,
         DatabaseImplementationDaemon,
+        _validate_owner_input_recovery_options,
         PortalImplementationDaemon,
         database_program_from_daemon_namespace,
         is_database_authority_mode,
     )
 
+    _validate_owner_input_recovery_options(
+        owner_input_owner_id=owner_input_owner_id,
+        owner_input_handler=owner_input_handler,
+        owner_input_retry_seconds=owner_input_retry_seconds,
+    )
+    owner_input_kwargs = _owner_input_recovery_kwargs(
+        owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+    )
     apply_merge_resolver_environment(parsed)
     state_paths = implementation_state_paths(parsed)
     program = database_program_from_daemon_namespace(parsed)
@@ -1576,6 +1634,7 @@ def build_portal_implementation_daemon_from_args(
             strict_task_sharding=getattr(
                 parsed, "strict_task_sharding", False
             ),
+            **owner_input_kwargs,
             **owner_bootstrap,
         )
         bind_database_portal_execution_from_args(
@@ -1596,6 +1655,13 @@ def build_portal_implementation_daemon_from_args(
             state_path=optional_state,
             strategy_path=optional_strategy,
             events_path=optional_events,
+        )
+
+    if owner_input_kwargs:
+        from .implementation_daemon import DatabaseImplementationAuthorityError
+
+        raise DatabaseImplementationAuthorityError(
+            "owner-input recovery requires a database-authoritative runner"
         )
 
     worktree_submodule_paths = (
@@ -1699,14 +1765,26 @@ def build_database_implementation_daemon_from_args(
     provider_fn: Callable[..., Any] | None = None,
     effect_fn: Callable[..., Any] | None = None,
     validation_fn: Callable[..., Any] | None = None,
+    owner_input_owner_id: str | None = None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+    owner_input_retry_seconds: int = 30,
 ) -> object:
     """Build a DatabaseImplementationDaemon@1 from CLI/env authority bindings."""
 
     from .implementation_daemon import (
         DatabaseImplementationDaemon,
+        _validate_owner_input_recovery_options,
         database_program_from_daemon_namespace,
     )
 
+    _validate_owner_input_recovery_options(
+        owner_input_owner_id=owner_input_owner_id,
+        owner_input_handler=owner_input_handler,
+        owner_input_retry_seconds=owner_input_retry_seconds,
+    )
+    owner_input_kwargs = _owner_input_recovery_kwargs(
+        owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+    )
     program = database_program_from_daemon_namespace(parsed)
     db_paths = resolve_database_implementation_paths(parsed)
     resolved_db = Path(database_path) if database_path is not None else db_paths["database_path"]
@@ -1747,6 +1825,7 @@ def build_database_implementation_daemon_from_args(
         strict_task_sharding=getattr(parsed, "strict_task_sharding", False),
         execution_slice_task_cids=tuple(getattr(parsed, "execution_slice_task_cid", ()) or ()),
         execution_slice_task_ids=tuple(getattr(parsed, "execution_slice_task_id", ()) or ()),
+        **owner_input_kwargs,
         **owner_bootstrap,
     )
 
@@ -1898,11 +1977,22 @@ def run_configured_portal_implementation_daemon(
     default_objective_bundle_dir: Path | None = None,
     hooks: Sequence[DaemonLoopHook] = (),
     pass_complete_message: str = "Portal implementation daemon pass complete: %s",
+    owner_input_owner_id: str | None = None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+    owner_input_retry_seconds: int = 30,
 ) -> None:
     """Parse, build, and run a configured portal implementation daemon."""
 
-    from .implementation_daemon import parse_args
+    from .implementation_daemon import parse_args, _validate_owner_input_recovery_options
 
+    _validate_owner_input_recovery_options(
+        owner_input_owner_id=owner_input_owner_id,
+        owner_input_handler=owner_input_handler,
+        owner_input_retry_seconds=owner_input_retry_seconds,
+    )
+    owner_input_kwargs = _owner_input_recovery_kwargs(
+        owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+    )
     parsed = parse_args(list(argv))
     configure_daemon_logging(parsed)
     daemon, context = build_portal_implementation_daemon_from_args(
@@ -1912,6 +2002,7 @@ def run_configured_portal_implementation_daemon(
         default_implementation_protected_paths=default_implementation_protected_paths,
         default_objective_path=default_objective_path,
         default_objective_bundle_dir=default_objective_bundle_dir,
+        **owner_input_kwargs,
     )
     run_portal_implementation_daemon_loop(
         daemon,
