@@ -74038,6 +74038,22 @@ def _mirror_portal_control_join(record_ref: str) -> None:
         pass
 
 
+def _validate_owner_input_recovery_options(
+    *,
+    owner_input_owner_id: str | None,
+    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None,
+    owner_input_retry_seconds: int,
+) -> None:
+    """Validate delivery settings before acquiring startup bindings."""
+    if type(owner_input_retry_seconds) is not int or not 1 <= owner_input_retry_seconds <= 3600:
+        raise DatabaseImplementationAuthorityError("owner-input retry seconds must be an integer in [1, 3600]")
+    if owner_input_owner_id not in (None, "") or owner_input_handler is not None:
+        if (type(owner_input_owner_id) is not str
+                or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,511}", owner_input_owner_id) is None
+                or not callable(owner_input_handler)):
+            raise DatabaseImplementationAuthorityError("owner-input delivery requires an explicit owner and callable handler")
+
+
 class DatabaseImplementationDaemon:
     """Database-authoritative implementation daemon (DatabaseImplementationDaemon@1).
 
@@ -74091,13 +74107,11 @@ class DatabaseImplementationDaemon:
         owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
         owner_input_retry_seconds: int = 30,
     ) -> None:
-        if type(owner_input_retry_seconds) is not int or not 1 <= owner_input_retry_seconds <= 3600:
-            raise DatabaseImplementationAuthorityError("owner-input retry seconds must be an integer in [1, 3600]")
-        if owner_input_owner_id not in (None, "") or owner_input_handler is not None:
-            if (type(owner_input_owner_id) is not str
-                    or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,511}", owner_input_owner_id) is None
-                    or not callable(owner_input_handler)):
-                raise DatabaseImplementationAuthorityError("owner-input delivery requires an explicit owner and callable handler")
+        _validate_owner_input_recovery_options(
+            owner_input_owner_id=owner_input_owner_id,
+            owner_input_handler=owner_input_handler,
+            owner_input_retry_seconds=owner_input_retry_seconds,
+        )
         self._owner_input_owner_id = owner_input_owner_id or ""
         self._owner_input_handler = owner_input_handler
         self._owner_input_retry_seconds = owner_input_retry_seconds

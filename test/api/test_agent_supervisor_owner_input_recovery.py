@@ -864,3 +864,463 @@ def test_owner_input_failed_clock_cannot_create_retry_checkpoint(tmp_path, inval
         assert dict(daemon.task_source.intent.get_task(WAITING)) == before_task
     finally:
         daemon.close()
+
+
+# Startup controls use the maintained runner; constructor spies never open stores.
+def _owner_input_startup_modules():
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon import (
+        implementation_daemon as daemon_module,
+        implementation_daemon_runner as runner_module,
+        native_owner_bootstrap as bootstrap_module,
+    )
+
+    return runner_module, daemon_module, bootstrap_module
+
+
+def _owner_input_startup_argv(tmp_path, *, legacy=False):
+    argv = [
+        "--todo-path", str(tmp_path / "board.md"),
+        "--state-dir", str(tmp_path / "state"),
+        "--state-prefix", "fictional-startup",
+        "--task-prefix", "## FICTIONAL-",
+        "--worktree-root", str(tmp_path / "worktrees"),
+        "--once",
+    ]
+    if not legacy:
+        argv.extend([
+            "--task-source-kind", "duckdb", "--authority-mode", "embedded",
+            "--database-path", str(tmp_path / "control.duckdb"),
+            "--coordination-path", str(tmp_path / "coordination.duckdb"),
+        ])
+    return argv
+
+
+def _owner_input_startup_spies(monkeypatch, *, bootstrap_values=None):
+    runner_module, daemon_module, bootstrap_module = _owner_input_startup_modules()
+    calls, captured = [], {}
+
+    def bootstrap(parsed, program):
+        calls.append("bootstrap")
+        captured["bootstrap_parsed"] = parsed
+        captured["bootstrap_program"] = program
+        return dict(bootstrap_values or {})
+
+    def database_constructor(**kwargs):
+        calls.append("database")
+        captured["database_kwargs"] = kwargs
+        captured["daemon"] = object()
+        return captured["daemon"]
+
+    def legacy_constructor(**kwargs):
+        calls.append("legacy")
+        captured["legacy_kwargs"] = kwargs
+        return object()
+
+    def bind(daemon, parsed, **kwargs):
+        calls.append("bind")
+        assert daemon is captured["daemon"]
+        captured["binding_parsed"] = parsed
+        captured["binding_kwargs"] = kwargs
+
+    monkeypatch.setattr(bootstrap_module, "database_owner_bootstrap_kwargs", bootstrap)
+    monkeypatch.setattr(daemon_module, "DatabaseImplementationDaemon", database_constructor)
+    monkeypatch.setattr(daemon_module, "PortalImplementationDaemon", legacy_constructor)
+    monkeypatch.setattr(runner_module, "bind_database_portal_execution_from_args", bind)
+    return runner_module, daemon_module, calls, captured
+
+
+def _owner_input_startup_build(runner_module, builder, parsed, tmp_path, **options):
+    if builder == "portal":
+        daemon, _context = runner_module.build_portal_implementation_daemon_from_args(
+            parsed, repo_root=tmp_path, **options,
+        )
+        return daemon
+    return runner_module.build_database_implementation_daemon_from_args(parsed, **options)
+
+
+@pytest.mark.parametrize("builder", ["portal", "database"])
+def test_owner_input_startup_direct_builders_keep_callback_and_identities(
+    tmp_path, monkeypatch, builder,
+):
+    notifications = []
+
+    def handler(notification):
+        notifications.append(notification)
+        return True
+
+    native_process = "process:fictional-native-bootstrap"
+    native_credentials = object()
+    runner_module, daemon_module, calls, captured = _owner_input_startup_spies(
+        monkeypatch, bootstrap_values={
+            "process_instance_id": native_process,
+            "state_owner_bootstrap_credentials": native_credentials,
+        },
+    )
+    parsed = daemon_module.parse_args(_owner_input_startup_argv(tmp_path))
+    parsed.owner_session_id = "session:fictional-startup-distinct"
+    options = {"owner_input_owner_id": OWNER, "owner_input_handler": handler,
+               "owner_input_retry_seconds": 37}
+    if builder == "database":
+        options["owner_session_id"] = "session:fictional-explicit-builder"
+    daemon = _owner_input_startup_build(runner_module, builder, parsed, tmp_path, **options)
+
+    assert daemon is captured["daemon"]
+    values = captured["database_kwargs"]
+    assert values["owner_input_owner_id"] == OWNER
+    assert values["owner_input_handler"] is handler
+    assert values["owner_input_retry_seconds"] == 37
+    assert values["process_instance_id"] == native_process
+    assert values["state_owner_bootstrap_credentials"] is native_credentials
+    assert values["owner_session_id"] == (
+        "session:fictional-explicit-builder" if builder == "database"
+        else "session:fictional-startup-distinct"
+    )
+    assert captured["bootstrap_parsed"] is parsed
+    assert calls == (["bootstrap", "database", "bind"] if builder == "portal"
+                     else ["bootstrap", "database"])
+    assert notifications == []
+
+
+@pytest.mark.parametrize("builder", ["portal", "database"])
+def test_owner_input_startup_default_constructor_keyword_shape(tmp_path, monkeypatch, builder):
+    runner_module, daemon_module, calls, captured = _owner_input_startup_spies(monkeypatch)
+    parsed = daemon_module.parse_args(_owner_input_startup_argv(tmp_path))
+    common = {
+        "database_path", "coordination_path", "state_dir", "state_prefix",
+        "owner_session_id", "authority_mode", "task_source_kind", "quack_uri",
+        "state_path", "strategy_path", "events_path", "pid_path", "queue_path",
+        "require_real_execution", "task_shard_count", "task_shard_index",
+        "strict_task_sharding", "execution_slice_task_cids", "execution_slice_task_ids",
+    }
+    specific = ({"markdown_path", "max_task_attempts", "task_prefix"} if builder == "portal"
+                else {"provider_fn", "effect_fn", "validation_fn"})
+    for options in ({}, {"owner_input_owner_id": None, "owner_input_handler": None,
+                        "owner_input_retry_seconds": 30},
+                    {"owner_input_owner_id": "", "owner_input_handler": None,
+                     "owner_input_retry_seconds": 30}):
+        calls.clear()
+        captured.clear()
+        _owner_input_startup_build(runner_module, builder, parsed, tmp_path, **options)
+        assert set(captured["database_kwargs"]) == common | specific
+        assert not any(key.startswith("owner_input_") for key in captured["database_kwargs"])
+        assert calls == (["bootstrap", "database", "bind"] if builder == "portal"
+                         else ["bootstrap", "database"])
+
+
+@pytest.mark.parametrize("route", [
+    "configured", "base", "namespace", "bootstrap", "namespace-bootstrap",
+])
+def test_owner_input_startup_runner_factories_forward_same_callback(tmp_path, monkeypatch, route):
+    import logging
+    from ipfs_accelerate_py.agent_supervisor.core.wrapper_utils import (
+        agent_supervisor_namespace_paths,
+    )
+
+    runner_module, _daemon_module, _bootstrap_module = _owner_input_startup_modules()
+    logger = logging.getLogger("test-owner-input-startup-factories")
+    namespace = agent_supervisor_namespace_paths(tmp_path, "fictional_startup")
+    paths = {"todo_path": tmp_path / "board.md", "state_dir": tmp_path / "state",
+             "worktree_root": tmp_path / "worktrees"}
+    forwarded, notifications = [], []
+
+    def handler(notification):
+        notifications.append(notification)
+        return True
+
+    def run(argv, **kwargs):
+        forwarded.append((tuple(argv), kwargs))
+        return "fictional-run-result"
+
+    monkeypatch.setattr(runner_module, "run_configured_portal_implementation_daemon", run)
+
+    def make(options):
+        base = {"repo_root": tmp_path, "logger": logger, **options}
+        if route == "configured":
+            return runner_module.ConfiguredImplementationDaemonRunner(**base)
+        if route == "base":
+            return runner_module.build_configured_implementation_daemon_runner(**base)
+        if route == "namespace":
+            return runner_module.build_namespace_configured_implementation_daemon_runner(
+                **base, namespace_paths=namespace,
+            )
+        bootstrap = {"ensure_paths": lambda: paths, "task_prefix": "## FICTIONAL-",
+                     "state_prefix": "fictional-startup"}
+        if route == "namespace-bootstrap":
+            return runner_module.build_namespace_daemon_bootstrap_runner(
+                **base, **bootstrap, namespace_paths=namespace,
+            )
+        configured = runner_module.build_configured_implementation_daemon_runner(**base)
+        return runner_module.build_configured_daemon_bootstrap_runner(
+            runner=configured, **bootstrap,
+        )
+
+    options = {"owner_input_owner_id": OWNER, "owner_input_handler": handler,
+               "owner_input_retry_seconds": 37}
+    for selected in ({}, options):
+        configured = make(selected)
+        if route in {"bootstrap", "namespace-bootstrap"}:
+            assert configured.runner.owner_input_handler is selected.get("owner_input_handler")
+            result = configured.run(["--once"])
+        else:
+            assert configured.owner_input_handler is selected.get("owner_input_handler")
+            result = configured.run_configured(["--once"])
+        assert result == "fictional-run-result"
+
+    old_argv, old_values = forwarded[0]
+    new_argv, new_values = forwarded[1]
+    assert old_argv == new_argv
+    assert not any(key.startswith("owner_input_") for key in old_values)
+    assert {key: value for key, value in new_values.items()
+            if not key.startswith("owner_input_")} == old_values
+    assert {key: value for key, value in new_values.items()
+            if key.startswith("owner_input_")} == options
+    assert new_values["owner_input_handler"] is handler
+    assert notifications == []
+
+
+@pytest.mark.parametrize("builder", ["portal", "database"])
+@pytest.mark.parametrize("invalid", [
+    "owner-only", "handler-only", "handler-not-callable", "retry-zero",
+    "retry-over-limit", "retry-bool", "retry-float", "retry-string",
+])
+def test_owner_input_startup_invalid_options_precede_bootstrap_and_construction(
+    tmp_path, monkeypatch, builder, invalid,
+):
+    import logging
+
+    runner_module, daemon_module, calls, _captured = _owner_input_startup_spies(monkeypatch)
+    notifications = []
+
+    def handler(notification):
+        notifications.append(notification)
+        return True
+
+    options = {"owner_input_owner_id": OWNER, "owner_input_handler": handler}
+    if invalid == "owner-only":
+        del options["owner_input_handler"]
+    elif invalid == "handler-only":
+        del options["owner_input_owner_id"]
+    elif invalid == "handler-not-callable":
+        options["owner_input_handler"] = True
+    else:
+        options["owner_input_retry_seconds"] = {
+            "retry-zero": 0, "retry-over-limit": 3601, "retry-bool": True,
+            "retry-float": 1.5, "retry-string": "30",
+        }[invalid]
+    argv = _owner_input_startup_argv(tmp_path)
+    parsed = daemon_module.parse_args(argv)
+    expected = ("owner-input retry seconds must be an integer in [1, 3600]"
+                if invalid.startswith("retry-") else
+                "owner-input delivery requires an explicit owner and callable handler")
+    with pytest.raises(DatabaseImplementationAuthorityError) as error:
+        _owner_input_startup_build(runner_module, builder, parsed, tmp_path, **options)
+    assert str(error.value) == expected
+    assert calls == []
+    with pytest.raises(DatabaseImplementationAuthorityError) as configured_error:
+        configured = runner_module.build_configured_implementation_daemon_runner(
+            repo_root=tmp_path, logger=logging.getLogger("test-owner-input-startup-invalid"),
+            **options,
+        )
+        configured.run_configured(argv)
+    assert str(configured_error.value) == expected
+    assert calls == []
+    assert notifications == []
+
+
+def test_owner_input_startup_legacy_opt_in_refuses_before_constructor(tmp_path, monkeypatch):
+    runner_module, daemon_module, calls, _captured = _owner_input_startup_spies(monkeypatch)
+    notifications = []
+
+    def handler(notification):
+        notifications.append(notification)
+        return True
+
+    parsed = daemon_module.parse_args(_owner_input_startup_argv(tmp_path, legacy=True))
+    with pytest.raises(DatabaseImplementationAuthorityError) as error:
+        runner_module.build_portal_implementation_daemon_from_args(
+            parsed, repo_root=tmp_path, owner_input_owner_id=OWNER,
+            owner_input_handler=handler, owner_input_retry_seconds=37,
+        )
+    assert str(error.value) == "owner-input recovery requires a database-authoritative runner"
+    assert calls == []
+    assert notifications == []
+
+
+@pytest.mark.parametrize("enter_before_paths", [False, True])
+def test_owner_input_startup_bootstrap_and_hook_order_stays_exact(
+    tmp_path, monkeypatch, enter_before_paths,
+):
+    import logging
+    from ipfs_accelerate_py.agent_supervisor.core.wrapper_utils import (
+        agent_supervisor_namespace_paths,
+    )
+
+    runner_module, daemon_module, bootstrap_module = _owner_input_startup_modules()
+    events, notifications, values = [], [], {}
+    paths = {"todo_path": tmp_path / "board.md", "state_dir": tmp_path / "state",
+             "worktree_root": tmp_path / "worktrees"}
+
+    def handler(notification):
+        notifications.append(notification)
+        return True
+
+    def ensure_paths():
+        events.append("paths")
+        return paths
+
+    def path_callback(selected):
+        assert selected is paths
+        events.append("path-callback")
+
+    def hooks_factory(selected):
+        assert selected is paths
+        events.append("hooks-factory")
+        return (
+            runner_module.DaemonLoopHook("before", "before: %s",
+                                        lambda context: events.append(("before", context.pass_index))),
+            runner_module.DaemonLoopHook("after", "after: %s",
+                                        lambda context: events.append(("after", context.pass_index))),
+        )
+
+    class Daemon:
+        def __init__(self, **kwargs):
+            events.append("constructor")
+            values.update(kwargs)
+
+        def run_once(self):
+            events.append("run-once")
+            return {"count": 1}
+
+        def close_event_runtime(self):
+            events.append("close-runtime")
+
+    def bootstrap(_parsed, _program):
+        events.append("native-bootstrap")
+        return {}
+
+    monkeypatch.setattr(bootstrap_module, "database_owner_bootstrap_kwargs", bootstrap)
+    monkeypatch.setattr(daemon_module, "DatabaseImplementationDaemon", Daemon)
+    monkeypatch.setattr(runner_module, "bind_database_portal_execution_from_args",
+                        lambda *_args, **_kwargs: events.append("bind"))
+    configured = runner_module.build_namespace_daemon_bootstrap_runner(
+        repo_root=tmp_path, logger=logging.getLogger("test-owner-input-startup-order"),
+        namespace_paths=agent_supervisor_namespace_paths(tmp_path, "fictional_startup"),
+        ensure_paths=ensure_paths, task_prefix="## FICTIONAL-", state_prefix="fictional-startup",
+        enter_runtime_environment=lambda: events.append("enter-runtime"),
+        enter_runtime_before_paths=enter_before_paths, path_callbacks=(path_callback,),
+        hooks_factory=hooks_factory, owner_input_owner_id=OWNER, owner_input_handler=handler,
+        owner_input_retry_seconds=37,
+    )
+    configured.run(_owner_input_startup_argv(tmp_path))
+
+    prefix = (["enter-runtime", "paths"] if enter_before_paths else ["paths", "enter-runtime"])
+    assert events == prefix + [
+        "path-callback", "hooks-factory", "native-bootstrap", "constructor", "bind",
+        ("before", 0), "run-once", ("after", 0), "close-runtime",
+    ]
+    assert values["owner_input_handler"] is handler
+    assert values["owner_input_owner_id"] == OWNER
+    assert notifications == []
+
+
+def test_owner_input_startup_configuration_assembly_defers_runtime_validation(tmp_path, monkeypatch):
+    import logging
+    from ipfs_accelerate_py.agent_supervisor.core.wrapper_utils import (
+        agent_supervisor_namespace_paths,
+    )
+
+    runner_module, daemon_module, bootstrap_module = _owner_input_startup_modules()
+    calls = []
+
+    def forbidden(*_args, **_kwargs):
+        calls.append("runtime")
+        pytest.fail("configuration assembly must not validate, bootstrap, construct, or deliver")
+
+    monkeypatch.setattr(daemon_module, "_validate_owner_input_recovery_options", forbidden, raising=False)
+    monkeypatch.setattr(bootstrap_module, "database_owner_bootstrap_kwargs", forbidden)
+    monkeypatch.setattr(daemon_module, "DatabaseImplementationDaemon", forbidden)
+    monkeypatch.setattr(daemon_module, "PortalImplementationDaemon", forbidden)
+    base = {"repo_root": tmp_path, "logger": logging.getLogger("test-owner-input-startup-pure"),
+            "owner_input_owner_id": OWNER, "owner_input_handler": forbidden,
+            "owner_input_retry_seconds": 37}
+    namespace = agent_supervisor_namespace_paths(tmp_path, "fictional_startup")
+    configured = runner_module.ConfiguredImplementationDaemonRunner(**base)
+    ordinary = runner_module.build_configured_implementation_daemon_runner(**base)
+    namespaced = runner_module.build_namespace_configured_implementation_daemon_runner(
+        **base, namespace_paths=namespace,
+    )
+    bootstrap_options = {
+        "ensure_paths": forbidden, "task_prefix": "## FICTIONAL-", "state_prefix": "fictional-startup",
+        "enter_runtime_environment": forbidden, "path_callbacks": (forbidden,), "hooks_factory": forbidden,
+    }
+    bootstrap = runner_module.build_configured_daemon_bootstrap_runner(
+        runner=ordinary, **bootstrap_options,
+    )
+    namespace_bootstrap = runner_module.build_namespace_daemon_bootstrap_runner(
+        **base, namespace_paths=namespace, **bootstrap_options,
+    )
+    assert bootstrap.runner is ordinary
+    for selected in (configured, ordinary, namespaced, bootstrap.runner, namespace_bootstrap.runner):
+        assert selected.owner_input_owner_id == OWNER
+        assert selected.owner_input_handler is forbidden
+        assert selected.owner_input_retry_seconds == 37
+    assert calls == []
+
+
+def test_owner_input_startup_normal_configured_runner_recovers_only_blocked_task(tmp_path, monkeypatch):
+    import logging
+
+    runner_module, _daemon_module, _bootstrap_module = _owner_input_startup_modules()
+    original_build = runner_module.build_portal_implementation_daemon_from_args
+    created, prepared, passes, notifications, provider_calls = [], {}, [], [], []
+
+    def handler(notification):
+        notifications.append(notification)
+        return True
+
+    def forbidden_provider(*_args, **_kwargs):
+        provider_calls.append("provider")
+        pytest.fail("the blocked-only startup fixture must not invoke a provider or noop")
+
+    def prepare_before_normal_loop(*args, **kwargs):
+        daemon, context = original_build(*args, **kwargs)
+        created.append(daemon)
+        prepared["request"] = _prepare(daemon)
+        prepared["task"] = deepcopy(dict(daemon.task_source.intent.get_task(WAITING)))
+        monkeypatch.setattr(daemon, "_provider_fn", forbidden_provider)
+        run_once = daemon.run_once
+
+        def observe_normal_pass():
+            result = run_once()
+            passes.append(result)
+            return result
+
+        monkeypatch.setattr(daemon, "run_once", observe_normal_pass)
+        return daemon, context
+
+    monkeypatch.setattr(runner_module, "build_portal_implementation_daemon_from_args",
+                        prepare_before_normal_loop)
+    configured = runner_module.build_configured_implementation_daemon_runner(
+        repo_root=tmp_path, logger=logging.getLogger("test-owner-input-startup-roundtrip"),
+        owner_input_owner_id=OWNER, owner_input_handler=handler, owner_input_retry_seconds=37,
+    )
+    try:
+        configured.run_configured(_owner_input_startup_argv(tmp_path))
+        assert len(created) == len(passes) == len(notifications) == 1
+        daemon = created[0]
+        recovery = passes[0]["owner_input_recovery"]
+        assert recovery["status"] == "delivered"
+        assert recovery["delivered"] == [notifications[0]["delivery_id"]]
+        assert recovery["cursor"] == prepared["request"].global_sequence
+        assert notifications[0]["owner_id"] == OWNER
+        assert notifications[0]["action_authority"] is False
+        assert notifications[0]["completion_authority"] is False
+        assert provider_calls == []
+        assert passes[0].get("implementation_result") is None
+        assert daemon.task_source.get(WAITING).status == "blocked"
+        assert dict(daemon.task_source.intent.get_task(WAITING)) == prepared["task"]
+        _assert_state(daemon, cursor=prepared["request"].global_sequence,
+                      failure_count=0, retry_after_ms=0)
+    finally:
+        for daemon in created:
+            daemon.close()

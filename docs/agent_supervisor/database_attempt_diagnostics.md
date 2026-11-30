@@ -83,3 +83,42 @@ execution fence. The consumer's optional `delivery_scope` is caller metadata;
 only the daemon's existing store-binding checks authenticate the cursor scope.
 No guessed owner or taskless fallback is admitted. A failed Quack owner mutation
 is never retried through an alternate writer by this notification consumer.
+
+
+### Configured runner startup
+
+The canonical Python runner API accepts `owner_input_owner_id`,
+`owner_input_handler`, and `owner_input_retry_seconds` on
+`build_configured_implementation_daemon_runner(...)`. The bound runner retains
+these settings through namespace and bootstrap factories and forwards them to
+the existing database daemon. Both direct database builders accept the same
+keywords. Factory construction remains configuration-only; actual startup
+validates the pair and retry interval before reading native owner bootstrap
+credentials. A legacy runner refuses supplied recovery settings instead of
+silently dropping them. Omitted settings preserve the existing calling shape
+and leave recovery disabled.
+
+Use an existing owner-supplied synchronous transport with a finite timeout:
+
+```python
+from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+    build_configured_implementation_daemon_runner,
+)
+
+runner = build_configured_implementation_daemon_runner(
+    repo_root=repo_root,
+    logger=logger,
+    owner_input_owner_id=responsible_owner_id,
+    owner_input_handler=existing_bounded_transport,
+    owner_input_retry_seconds=30,
+)
+runner.run_configured(database_argv)
+```
+
+These are Python configuration keywords, not a command-line handler import
+mechanism. Keep the responsible input owner's address separate from the
+execution session and native state-owner credentials. The callback object is
+passed unchanged; no owner is guessed from either identity. Addressing a
+notification supplies no authenticated owner grant, task unblock, Source
+capture, training selection, or legal approval. Replies still require the
+existing recorded-evidence and `observe_owner_input(...)` path.
