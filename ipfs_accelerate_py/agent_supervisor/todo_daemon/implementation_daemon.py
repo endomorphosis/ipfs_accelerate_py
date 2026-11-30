@@ -81187,13 +81187,13 @@ class DatabaseImplementationDaemon:
         from .retained_attempt_fairness import RetainedAttemptFairness
 
         self._owner_input_pass_result = None
+        self._owner_input_retry_deadline_ms = None
         self._idle_recovery_prefix = None
         retained = RetainedAttemptFairness(self)
         self._retained_attempt_fairness = retained
         try:
             result = self._run_once_impl()
-            if self._owner_input_pass_result is not None:
-                result["owner_input_recovery"] = dict(self._owner_input_pass_result)
+            self._attach_owner_input_recovery(result)
             if retained.attempt is not None:
                 if result.get("selection_idle_reason") == "no_ready_tasks":
                     result.update(retained.observation()[0])
@@ -81211,17 +81211,46 @@ class DatabaseImplementationDaemon:
             if deferred is None:
                 raise
             deferred["recovery_prefix"] = dict(self._idle_recovery_prefix or {})
-            if self._owner_input_pass_result is not None:
-                deferred["owner_input_recovery"] = dict(self._owner_input_pass_result)
+            self._attach_owner_input_recovery(deferred)
             if retained.attempt is not None:
                 deferred["retained_attempts"] = retained.observation()
                 deferred["retained_attempt_settlement_required"] = True
             return deferred
         finally:
+            self._owner_input_retry_deadline_ms = None
             retained.report_custody()
             self._retained_attempt_fairness = None
             self._owner_input_pass_result = None
             self._idle_recovery_prefix = None
+
+    def _attach_owner_input_recovery(self, result: dict[str, Any]) -> None:
+        """Expose only this pass's validated delivery deadline to the runner.
+
+        Delivery scheduling grants no task authority. Compute remaining time
+        after independent work, preserving an earlier existing retry deadline.
+        The persisted checkpoint remains the only restart source of truth.
+        """
+        recovery = self._owner_input_pass_result
+        if recovery is None:
+            return
+        result["owner_input_recovery"] = dict(recovery)
+        deadline = self._owner_input_retry_deadline_ms
+        if type(deadline) is not int or deadline <= 0:
+            return
+        try:
+            now = self._clock_ms()
+        except Exception:
+            return
+        if type(now) is not int or now < 0:
+            return
+        # The existing maximum delivery backoff also bounds conversion if
+        # a restored wall clock moves backwards relative to its checkpoint.
+        delay = min(3_600_000, max(0, deadline - now)) / 1000.0
+        existing = result.get("next_wake_after_seconds")
+        if (type(existing) in (int, float)
+                and -float("inf") < existing < float("inf")):
+            delay = min(delay, max(0.0, existing))
+        result["next_wake_after_seconds"] = delay
 
     def _task_recovery_lease(self, task_cid: str) -> Any:
         """File lease around a DuckDB resume so two processes cannot both run it."""
@@ -81326,8 +81355,11 @@ class DatabaseImplementationDaemon:
         def failed(previous, error_type, failed_delivery_id):
             failures = previous["failure_count"] + 1
             delay = min(3600, self._owner_input_retry_seconds * (2 ** min(failures - 1, 16)))
+            now = self._clock_ms()
+            if type(now) is not int or now < 0:
+                raise DatabaseImplementationAuthorityError("owner-input retry clock is invalid")
             return {**previous, "failure_count": failures,
-                    "retry_after_ms": self._clock_ms() + delay * 1000,
+                    "retry_after_ms": now + delay * 1000,
                     "failed_delivery_id": failed_delivery_id,
                     "error_type": error_type[:128]}
 
@@ -81370,6 +81402,7 @@ class DatabaseImplementationDaemon:
                 if type(now) is not int or now < 0:
                     raise DatabaseImplementationAuthorityError("owner-input retry clock is invalid")
                 if state["retry_after_ms"] > now:
+                    self._owner_input_retry_deadline_ms = state["retry_after_ms"]
                     return observation("deferred", retry_pending=True)
                 result = consume(owner_id=self._owner_input_owner_id, deliver=self._owner_input_handler,
                                  after_event_cursor=state["cursor"], limit=32,
@@ -81399,6 +81432,7 @@ class DatabaseImplementationDaemon:
                                       failed_delivery_id="", error_type="")
                 self._persist_owner_input_recovery(next_state)
                 state = next_state
+                self._owner_input_retry_deadline_ms = state["retry_after_ms"] or None
                 return {**dict(result), "failure_count": state["failure_count"],
                         "retry_after_ms": state["retry_after_ms"], "retry_pending": False}
         except Exception as exc:
@@ -81410,6 +81444,7 @@ class DatabaseImplementationDaemon:
                         next_state = failed(state, type(exc).__name__, state["failed_delivery_id"])
                         self._persist_owner_input_recovery(next_state)
                         state = next_state
+                        self._owner_input_retry_deadline_ms = state["retry_after_ms"]
                 except Exception:
                     pass
             result = observation("deferred", reason="owner_input_unavailable")

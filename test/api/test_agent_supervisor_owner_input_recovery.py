@@ -635,3 +635,232 @@ def test_ack_checkpoint_write_failure_retries_same_id_after_restart(tmp_path, mo
         assert dict(replacement.task_source.intent.get_task(WAITING)) == before_task
     finally:
         replacement.close()
+
+
+def test_owner_input_retry_drives_existing_runner_wait(tmp_path):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        bounded_daemon_wait_timeout,
+    )
+
+    clock, attempts = [1_900_000_000_000], []
+
+    def unavailable(row):
+        attempts.append(row["delivery_id"])
+        raise ConnectionRefusedError("fictional coordinator unavailable")
+
+    daemon = _open(tmp_path, handler=unavailable, clock=clock)
+    try:
+        _prepare(daemon)
+        first = daemon.run_once()
+        assert first["owner_input_recovery"]["status"] == "deferred"
+        assert first["next_wake_after_seconds"] == 30.0
+        assert bounded_daemon_wait_timeout(first, default_timeout=600) == 30.0
+        saved = _state_raw(daemon)
+        clock[0] += 1250
+        pending = daemon.run_once()
+        assert pending["owner_input_recovery"]["retry_pending"] is True
+        assert pending["next_wake_after_seconds"] == 28.75
+        assert bounded_daemon_wait_timeout(pending, default_timeout=600) == 28.75
+        assert len(attempts) == 1
+        assert _state_raw(daemon) == saved
+    finally:
+        daemon.close()
+
+
+def test_owner_input_retry_wake_survives_restart_and_clears_after_ack(tmp_path):
+    clock, acknowledge, deliveries = [1_900_000_000_000], [False], []
+
+    def deliver(row):
+        deliveries.append(row["delivery_id"])
+        return acknowledge[0]
+
+    first = _open(tmp_path, handler=deliver, clock=clock)
+    try:
+        request = _prepare(first)
+        before_task = dict(first.task_source.intent.get_task(WAITING))
+        assert first.run_once()["next_wake_after_seconds"] == 30.0
+        deadline, saved = _state(first)["retry_after_ms"], _state_raw(first)
+    finally:
+        first.close()
+    replacement = _open(tmp_path, handler=deliver, clock=clock)
+    try:
+        clock[0] += 10_000
+        pending = replacement.run_once()
+        assert pending["next_wake_after_seconds"] == 20.0
+        assert pending["owner_input_recovery"]["retry_pending"] is True
+        assert _state_raw(replacement) == saved
+        assert len(deliveries) == 1
+        acknowledge[0], clock[0] = True, deadline
+        result = replacement.run_once()
+        assert result["owner_input_recovery"]["status"] == "delivered"
+        assert "next_wake_after_seconds" not in result
+        assert len(deliveries) == 2 and deliveries[0] == deliveries[1]
+        _assert_state(replacement, cursor=request.global_sequence, failure_count=0, retry_after_ms=0)
+        assert dict(replacement.task_source.intent.get_task(WAITING)) == before_task
+    finally:
+        replacement.close()
+
+
+@pytest.mark.parametrize("work_ms, expected_wait", [(20_000, 10.0), (40_000, 0.0)])
+def test_owner_input_retry_wait_accounts_for_independent_work(tmp_path, monkeypatch, work_ms, expected_wait):
+    clock, calls = [1_900_000_000_000], []
+    daemon = _open(tmp_path, handler=lambda _row: False, clock=clock, calls=calls)
+    provider = daemon._provider_fn
+
+    def elapsed_provider(attempt):
+        result = provider(attempt)
+        clock[0] += work_ms
+        return result
+
+    monkeypatch.setattr(daemon, "_provider_fn", elapsed_provider)
+    try:
+        _prepare(daemon, count=2)
+        before_task = dict(daemon.task_source.intent.get_task(WAITING))
+        result = daemon.run_once()
+        assert calls == [INDEPENDENT]
+        assert result["implementation_result"] is not None
+        assert result["next_wake_after_seconds"] == expected_wait
+        assert dict(daemon.task_source.intent.get_task(WAITING)) == before_task
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("existing, expected", [
+    (10.0, 10.0), (60.0, 30.0), (-5.0, 0.0),
+    (None, 30.0), (True, 30.0), (float("nan"), 30.0),
+    (float("inf"), 30.0), ("10", 30.0),
+    (10 ** 400, 30.0), (-10 ** 400, 0.0),
+])
+def test_owner_input_retry_preserves_earlier_existing_wake(tmp_path, monkeypatch, existing, expected):
+    daemon = _open(tmp_path, handler=lambda _row: False)
+    run_impl = daemon._run_once_impl
+
+    def existing_schedule():
+        result = run_impl()
+        result["next_wake_after_seconds"] = existing
+        return result
+
+    monkeypatch.setattr(daemon, "_run_once_impl", existing_schedule)
+    try:
+        _prepare(daemon)
+        result = daemon.run_once()
+        assert result["next_wake_after_seconds"] == expected
+        assert _state(daemon)["failure_count"] == 1
+    finally:
+        daemon.close()
+
+
+def test_foreign_checkpoint_cannot_publish_or_reuse_owner_retry_wake(tmp_path):
+    daemon = _open(tmp_path, handler=lambda _row: False)
+    try:
+        _prepare(daemon)
+        assert daemon.run_once()["next_wake_after_seconds"] == 30.0
+        state = _state(daemon)
+        state["owner_id"] = "owner:fictional-foreign"
+        daemon._persist_owner_input_recovery(state)
+        saved = _state_raw(daemon)
+        result = daemon.run_once()
+        assert result["owner_input_recovery"]["reason"] == "owner_input_unavailable"
+        assert "next_wake_after_seconds" not in result
+        assert _state_raw(daemon) == saved
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("invalid_clock", [True, "clock unavailable", "raises"])
+def test_owner_input_retry_clock_failure_preserves_completed_pass(tmp_path, monkeypatch, invalid_clock):
+    clock = [1_900_000_000_000]
+    daemon = _open(tmp_path, handler=lambda _row: False, clock=clock)
+    run_impl = daemon._run_once_impl
+
+    def clock_changes_after_work():
+        result = run_impl()
+        if invalid_clock == "raises":
+            def unavailable_clock():
+                raise OSError("fictional clock unavailable")
+            monkeypatch.setattr(daemon, "_clock_ms", unavailable_clock)
+        else:
+            clock[0] = invalid_clock
+        return result
+
+    monkeypatch.setattr(daemon, "_run_once_impl", clock_changes_after_work)
+    try:
+        _prepare(daemon)
+        result = daemon.run_once()
+        assert result["owner_input_recovery"]["status"] == "deferred"
+        assert "next_wake_after_seconds" not in result
+        assert _state(daemon)["failure_count"] == 1
+    finally:
+        daemon.close()
+
+
+def test_owner_input_retry_large_deadline_remains_bounded(tmp_path):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        bounded_daemon_wait_timeout,
+    )
+
+    daemon = _open(tmp_path, handler=lambda _row: False)
+    try:
+        _prepare(daemon)
+        daemon.run_once()
+        state = _state(daemon)
+        state["retry_after_ms"] = 10 ** 400
+        daemon._persist_owner_input_recovery(state)
+        saved = _state_raw(daemon)
+        result = daemon.run_once()
+        assert result["owner_input_recovery"]["retry_pending"] is True
+        assert result["next_wake_after_seconds"] == 3600.0
+        assert bounded_daemon_wait_timeout(result, default_timeout=600) == 600.0
+        assert _state_raw(daemon) == saved
+    finally:
+        daemon.close()
+
+
+def test_owner_input_retry_custody_report_failure_clears_transient(tmp_path, monkeypatch):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.retained_attempt_fairness import (
+        RetainedAttemptFairness,
+    )
+
+    report = RetainedAttemptFairness.report_custody
+
+    def broken_report(retained):
+        report(retained)
+        raise RuntimeError("fictional custody report failure")
+
+    daemon = _open(tmp_path, handler=lambda _row: False)
+    try:
+        _prepare(daemon)
+        monkeypatch.setattr(RetainedAttemptFairness, "report_custody", broken_report)
+        with pytest.raises(RuntimeError, match="fictional custody report failure"):
+            daemon.run_once()
+        assert daemon._owner_input_retry_deadline_ms is None
+        assert _state(daemon)["failure_count"] == 1
+        assert _state(daemon)["retry_after_ms"] == 1_900_000_030_000
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("invalid_clock", [True, -1])
+def test_owner_input_failed_clock_cannot_create_retry_checkpoint(tmp_path, invalid_clock):
+    clock, snapshots = [1_900_000_000_000], []
+
+    def failed_delivery(_row):
+        snapshots.append(_state_raw(daemon))
+        clock[0] = invalid_clock
+        return False
+
+    daemon = _open(tmp_path, handler=failed_delivery, clock=clock)
+    try:
+        _prepare(daemon)
+        before_task = dict(daemon.task_source.intent.get_task(WAITING))
+        daemon._owner_input_retry_deadline_ms = None
+        result = daemon._drain_owner_input_handoffs()
+        assert len(snapshots) == 1
+        assert _state_raw(daemon) == snapshots[0]
+        assert daemon._owner_input_retry_deadline_ms is None
+        assert result["status"] == "deferred"
+        assert result["reason"] == "owner_input_unavailable"
+        _assert_state(daemon, cursor=0, failure_count=0, retry_after_ms=0)
+        assert dict(daemon.task_source.intent.get_task(WAITING)) == before_task
+    finally:
+        daemon.close()

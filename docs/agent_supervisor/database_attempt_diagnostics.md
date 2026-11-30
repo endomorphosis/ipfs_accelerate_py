@@ -65,6 +65,14 @@ delivery without resetting the cursor. Existing attempts retain custody
 priority, and a notification that returns or raises a delivery failure does not
 suppress independent ready work.
 
+A validated pending delivery checkpoint also supplies the existing runner's
+`next_wake_after_seconds` hint. The daemon computes remaining time after any
+independent work and preserves an earlier existing wake. Restart reconstructs
+the hint from the same persisted deadline; successful acknowledgement clears
+it. Invalid or foreign checkpoints cannot supply a hint. A clock failure leaves
+the runner's existing polling behavior intact. This scheduling hint is not an
+execution or completion grant and never extends the configured polling wait.
+
 Requests for completed tasks or changed task specifications are skipped. The
 notification is coordination data, with action and completion authority false;
 it does not clear a block, claim a task, select a model, approve a source, or
