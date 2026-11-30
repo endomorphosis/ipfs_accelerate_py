@@ -1833,7 +1833,7 @@ def main(argv: list[str] | None = None) -> int:
                       if args.list_task_routes else resolve_task_route(configured,
                           args.resolve_task_cid, board_id=args.route_board,
                           timeout_seconds=args.lookup_timeout_seconds))
-        except (OSError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, RecursionError):
             print(json.dumps({"schema": TASK_ROUTE_SCHEMA, "status": "unavailable",
                               "reason_code": "invalid_task_route_configuration",
                               "action_authority": False}), flush=True)

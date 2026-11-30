@@ -640,3 +640,166 @@ def test_remote_public_handoffs_use_separate_closed_owner_command(monkeypatch, o
         database_module.QUACK_OWNER_COMMAND_COORDINATE_OWNER_INPUT,
         {"task_cid": TASK, "evidence_kind": kind, "body": expected_body},
     )]
+
+
+def test_owner_inbox_consumer_acknowledges_without_unblocking_or_writing(handoffs):
+    request = _request(handoffs)
+    before = _state(handoffs)
+    calls = []
+    def deliver(notification):
+        calls.append(notification)
+        assert notification["owner_id"] == OWNER
+        assert notification["request_id"] == request.subject_id
+        assert notification["missing_fields"] == MISSING
+        assert notification["action_authority"] is False
+        assert notification["completion_authority"] is False
+        with pytest.raises(TypeError):
+            notification["action_authority"] = True
+        return True
+    result = handoffs.source.consume_owner_input_handoffs(owner_id=OWNER, deliver=deliver)
+    assert result["status"] == "delivered"
+    assert result["cursor"] == request.global_sequence
+    assert result["delivered"] == [calls[0]["delivery_id"]]
+    assert result["failed_delivery_id"] == ""
+    assert _state(handoffs) == before
+    assert OTHER_TASK in {row["task_cid"] for row in handoffs.repo.select_ready_tasks()}
+    assert TASK not in {row["task_cid"] for row in handoffs.repo.select_ready_tasks()}
+    again = handoffs.source.consume_owner_input_handoffs(
+        owner_id=OWNER, deliver=deliver, after_event_cursor=result["cursor"],
+    )
+    assert again["status"] == "idle" and len(calls) == 1
+    assert _state(handoffs) == before
+
+
+@pytest.mark.parametrize("ack", [False, None, 1, "accepted"])
+def test_owner_inbox_consumer_requires_exact_ack_and_retains_identity(handoffs, ack):
+    _request(handoffs)
+    before, calls = _state(handoffs), []
+    def deliver(row):
+        calls.append(row["delivery_id"])
+        return ack
+    first = handoffs.source.consume_owner_input_handoffs(owner_id=OWNER, deliver=deliver)
+    second = handoffs.source.consume_owner_input_handoffs(owner_id=OWNER, deliver=deliver)
+    assert first["status"] == second["status"] == "deferred"
+    assert first["cursor"] == second["cursor"] == 0
+    assert first["error_type"] == "not_acknowledged"
+    assert first["delivered"] == []
+    assert calls == [first["failed_delivery_id"]] * 2
+    assert _state(handoffs) == before
+
+
+def test_owner_inbox_consumer_transport_failure_is_pending_and_redacts_error(handoffs):
+    _request(handoffs)
+    before = _state(handoffs)
+    def offline(row):
+        raise TimeoutError("private credential must not enter status")
+    result = handoffs.source.consume_owner_input_handoffs(owner_id=OWNER, deliver=offline)
+    assert result["status"] == "deferred" and result["cursor"] == 0
+    assert result["error_type"] == "TimeoutError"
+    assert "private credential" not in str(dict(result))
+    assert result["failed_delivery_id"]
+    assert _state(handoffs) == before
+
+
+def test_owner_inbox_consumer_restart_resumes_only_acknowledged_prefix(handoffs):
+    first = _request(handoffs)
+    second = _request(handoffs, task_cid=OTHER_TASK,
+                      expected_revision=handoffs.repo.get_task(OTHER_TASK)["revision"])
+    before, seen = _state(handoffs), []
+    def partial(row):
+        seen.append((row["request_id"], row["delivery_id"]))
+        return row["request_id"] == first.subject_id
+    result = handoffs.source.consume_owner_input_handoffs(owner_id=OWNER, deliver=partial)
+    assert result["status"] == "deferred" and result["cursor"] == first.global_sequence
+    assert seen[1][0] == second.subject_id
+    assert _state(handoffs) == before
+    handoffs.repo.close()
+    handoffs.repo = open_intent_repository(
+        handoffs.path, owner_id="owner:input-test", evidence_freshness_seconds=60,
+        clock_ms=lambda: handoffs.clock[0],
+    )
+    handoffs.source = DatabaseTaskSource(intent=handoffs.repo)
+    resumed = []
+    def acknowledge(row):
+        resumed.append((row["request_id"], row["delivery_id"]))
+        return True
+    closed = handoffs.source.consume_owner_input_handoffs(
+        owner_id=OWNER, deliver=acknowledge, after_event_cursor=result["cursor"],
+    )
+    assert closed["status"] == "delivered"
+    assert closed["cursor"] == second.global_sequence
+    assert resumed == [seen[1]]
+    assert _state(handoffs) == before
+
+
+@pytest.mark.parametrize("damage", ["completed", "changed-spec"])
+def test_owner_inbox_consumer_skips_stale_wait_without_notification(handoffs, damage):
+    request = _request(handoffs)
+    current = handoffs.repo.get_task(TASK)
+    _task(handoffs.repo, status="completed" if damage == "completed" else "blocked",
+          body=BODY if damage == "completed" else dict(BODY, source_revision="different"),
+          expected_revision=current["revision"])
+    before, seen = _state(handoffs), []
+    result = handoffs.source.consume_owner_input_handoffs(
+        owner_id=OWNER, deliver=lambda row: seen.append(row) or True,
+    )
+    assert result["cursor"] == request.global_sequence
+    assert result["skipped"] == [request.subject_id]
+    assert result["delivered"] == seen == []
+    assert _state(handoffs) == before
+
+
+def test_owner_inbox_consumer_owner_filter_and_bounds(handoffs):
+    _request(handoffs)
+    before, seen = _state(handoffs), []
+    deliver = lambda row: seen.append(row) or True
+    result = handoffs.source.consume_owner_input_handoffs(owner_id="owner:other", deliver=deliver)
+    assert result["status"] == "idle" and seen == []
+    for changes in ({"deliver": None}, {"after_event_cursor": True},
+                    {"after_event_cursor": -1}, {"limit": 0}, {"limit": True}):
+        options = dict(owner_id=OWNER, deliver=deliver)
+        options.update(changes)
+        with pytest.raises(database_module.TaskSourceBoundsError):
+            handoffs.source.consume_owner_input_handoffs(**options)
+    assert _state(handoffs) == before
+
+
+def test_owner_inbox_consumer_namespaces_delivery_identity_by_store_epoch(handoffs):
+    _request(handoffs)
+    calls = []
+    def acknowledge(row):
+        calls.append((row["delivery_scope"], row["delivery_id"]))
+        return True
+    for scope in ("store:one-generation:1", "store:one-generation:2"):
+        handoffs.source.consume_owner_input_handoffs(
+            owner_id=OWNER, deliver=acknowledge, delivery_scope=scope,
+        )
+    assert calls[0][0] != calls[1][0] and calls[0][1] != calls[1][1]
+
+
+def test_owner_inbox_consumer_canonicalizes_owner_once(handoffs):
+    request = _request(handoffs)
+    seen = []
+    result = handoffs.source.consume_owner_input_handoffs(
+        owner_id="  " + OWNER + "  ", deliver=lambda row: seen.append(row) or True,
+    )
+    assert result["cursor"] == request.global_sequence
+    assert len(seen) == 1 and seen[0]["owner_id"] == OWNER
+
+
+def test_owner_inbox_consumer_rechecks_later_task_after_callback(handoffs):
+    first = _request(handoffs)
+    second = _request(handoffs, task_cid=OTHER_TASK,
+                      expected_revision=handoffs.repo.get_task(OTHER_TASK)["revision"])
+    seen = []
+    def acknowledge(row):
+        seen.append(row["request_id"])
+        current = handoffs.repo.get_task(OTHER_TASK)
+        _task(handoffs.repo, cid=OTHER_TASK, status="completed",
+              expected_revision=current["revision"])
+        return True
+    result = handoffs.source.consume_owner_input_handoffs(owner_id=OWNER, deliver=acknowledge)
+    assert seen == [first.subject_id]
+    assert result["skipped"] == [second.subject_id]
+    assert result["cursor"] == second.global_sequence
+    assert handoffs.repo.get_task(TASK)["status"] == "blocked"

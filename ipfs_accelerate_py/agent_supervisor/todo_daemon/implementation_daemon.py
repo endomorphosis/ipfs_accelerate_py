@@ -74087,7 +74087,21 @@ class DatabaseImplementationDaemon:
         strict_task_sharding: bool = False,
         execution_slice_task_cids: Sequence[str] = (),
         execution_slice_task_ids: Sequence[str] = (),
+        owner_input_owner_id: str | None = None,
+        owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+        owner_input_retry_seconds: int = 30,
     ) -> None:
+        if type(owner_input_retry_seconds) is not int or not 1 <= owner_input_retry_seconds <= 3600:
+            raise DatabaseImplementationAuthorityError("owner-input retry seconds must be an integer in [1, 3600]")
+        if owner_input_owner_id not in (None, "") or owner_input_handler is not None:
+            if (type(owner_input_owner_id) is not str
+                    or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,511}", owner_input_owner_id) is None
+                    or not callable(owner_input_handler)):
+                raise DatabaseImplementationAuthorityError("owner-input delivery requires an explicit owner and callable handler")
+        self._owner_input_owner_id = owner_input_owner_id or ""
+        self._owner_input_handler = owner_input_handler
+        self._owner_input_retry_seconds = owner_input_retry_seconds
+        self._owner_input_pass_result: dict[str, Any] | None = None
         (
             self.task_shard_count,
             self.task_shard_index,
@@ -81172,11 +81186,14 @@ class DatabaseImplementationDaemon:
         from .expired_attempt_custody import expired_execution_deferral
         from .retained_attempt_fairness import RetainedAttemptFairness
 
+        self._owner_input_pass_result = None
+        self._owner_input_retry_deadline_ms = None
         self._idle_recovery_prefix = None
         retained = RetainedAttemptFairness(self)
         self._retained_attempt_fairness = retained
         try:
             result = self._run_once_impl()
+            self._attach_owner_input_recovery(result)
             if retained.attempt is not None:
                 if result.get("selection_idle_reason") == "no_ready_tasks":
                     result.update(retained.observation()[0])
@@ -81194,14 +81211,46 @@ class DatabaseImplementationDaemon:
             if deferred is None:
                 raise
             deferred["recovery_prefix"] = dict(self._idle_recovery_prefix or {})
+            self._attach_owner_input_recovery(deferred)
             if retained.attempt is not None:
                 deferred["retained_attempts"] = retained.observation()
                 deferred["retained_attempt_settlement_required"] = True
             return deferred
         finally:
+            self._owner_input_retry_deadline_ms = None
             retained.report_custody()
             self._retained_attempt_fairness = None
+            self._owner_input_pass_result = None
             self._idle_recovery_prefix = None
+
+    def _attach_owner_input_recovery(self, result: dict[str, Any]) -> None:
+        """Expose only this pass's validated delivery deadline to the runner.
+
+        Delivery scheduling grants no task authority. Compute remaining time
+        after independent work, preserving an earlier existing retry deadline.
+        The persisted checkpoint remains the only restart source of truth.
+        """
+        recovery = self._owner_input_pass_result
+        if recovery is None:
+            return
+        result["owner_input_recovery"] = dict(recovery)
+        deadline = self._owner_input_retry_deadline_ms
+        if type(deadline) is not int or deadline <= 0:
+            return
+        try:
+            now = self._clock_ms()
+        except Exception:
+            return
+        if type(now) is not int or now < 0:
+            return
+        # The existing maximum delivery backoff also bounds conversion if
+        # a restored wall clock moves backwards relative to its checkpoint.
+        delay = min(3_600_000, max(0, deadline - now)) / 1000.0
+        existing = result.get("next_wake_after_seconds")
+        if (type(existing) in (int, float)
+                and -float("inf") < existing < float("inf")):
+            delay = min(delay, max(0.0, existing))
+        result["next_wake_after_seconds"] = delay
 
     def _task_recovery_lease(self, task_cid: str) -> Any:
         """File lease around a DuckDB resume so two processes cannot both run it."""
@@ -81230,6 +81279,177 @@ class DatabaseImplementationDaemon:
             )
         except Exception:
             return None
+
+    def _owner_input_store_binding(self) -> dict[str, Any]:
+        """Observe this source's existing store UUID and generation, never a path guess."""
+        from uuid import UUID
+
+        intent = getattr(self.task_source, "intent", None)
+        if intent is None or not callable(getattr(intent, "read_session", None)):
+            raise DatabaseImplementationAuthorityError("owner-input store identity reader is unavailable")
+        with intent.read_session():
+            with intent._connection(write=False) as connection:
+                identities = connection.execute(
+                    "SELECT value FROM control_plane_metadata WHERE key='database_uuid'"
+                ).fetchall()
+                head = connection.execute(
+                    "SELECT generation, schema_revision, database_uuid FROM store_generations "
+                    "ORDER BY generation DESC LIMIT 1"
+                ).fetchone()
+        if len(identities) != 1 or head is None:
+            raise DatabaseImplementationAuthorityError("owner-input store identity/generation is unavailable")
+        row = identities[0]
+        database_uuid = row["value"] if isinstance(row, Mapping) else row[0]
+        if isinstance(head, Mapping):
+            generation, revision, head_uuid = (head[name] for name in
+                                               ("generation", "schema_revision", "database_uuid"))
+        else:
+            generation, revision, head_uuid = head
+        if (type(database_uuid) is not str or type(head_uuid) is not str
+                or str(UUID(database_uuid)) != database_uuid or head_uuid != database_uuid
+                or type(generation) is not int or generation < 1
+                or type(revision) is not int or revision < 1):
+            raise DatabaseImplementationAuthorityError("owner-input store identity/generation is inconsistent")
+        binding = {"schema": "agent-supervisor/owner-input-store-binding@1",
+                   "database_uuid": database_uuid, "generation": generation,
+                   "schema_revision": revision}
+        typed = self._typed_quack_authority_binding
+        if typed is not None:
+            stable = typed.get("stable_authority")
+            if (not isinstance(stable, Mapping) or stable.get("database_uuid") != database_uuid
+                    or type(typed.get("generation")) is not int or typed["generation"] != generation
+                    or type(typed.get("store_id")) is not str or not typed["store_id"]
+                    or stable.get("store_id") != typed["store_id"]):
+                raise DatabaseImplementationAuthorityError("owner-input typed store binding changed")
+            binding["store_id"] = typed["store_id"]
+        return binding
+
+    def _persist_owner_input_recovery(self, state: Mapping[str, Any]) -> None:
+        self._connection.execute(
+            "INSERT OR REPLACE INTO daemon_execution_metadata(key, value) VALUES (?, ?)",
+            ["owner_input_recovery_v1", json.dumps(dict(state), sort_keys=True, separators=(",", ":"))],
+        )
+
+    def _drain_owner_input_handoffs(self) -> dict[str, Any]:
+        """Notify from the durable inbox, retaining an at-least-once ack prefix.
+
+        This sidecar contains only delivery bookkeeping. An acknowledgement is
+        not an approval, task transition, resource grant or execution request.
+        Receiver code must deduplicate the stable, store-scoped delivery ID.
+        """
+        state = None
+        binding = None
+        state_writable = False
+
+        def observation(status, *, reason="", retry_pending=False):
+            saved = state if isinstance(state, Mapping) else {}
+            return {"status": status, "cursor": saved.get("cursor", 0),
+                    "delivered": [], "skipped": [],
+                    "failed_delivery_id": saved.get("failed_delivery_id", ""),
+                    "error_type": saved.get("error_type", ""),
+                    "failure_count": saved.get("failure_count", 0),
+                    "retry_after_ms": saved.get("retry_after_ms", 0),
+                    "retry_pending": retry_pending, "reason": reason,
+                    "action_authority": False, "completion_authority": False}
+
+        def failed(previous, error_type, failed_delivery_id):
+            failures = previous["failure_count"] + 1
+            delay = min(3600, self._owner_input_retry_seconds * (2 ** min(failures - 1, 16)))
+            now = self._clock_ms()
+            if type(now) is not int or now < 0:
+                raise DatabaseImplementationAuthorityError("owner-input retry clock is invalid")
+            return {**previous, "failure_count": failures,
+                    "retry_after_ms": now + delay * 1000,
+                    "failed_delivery_id": failed_delivery_id,
+                    "error_type": error_type[:128]}
+
+        try:
+            with self._lock:
+                self.open()
+                consume = getattr(self.task_source, "consume_owner_input_handoffs", None)
+                if not callable(consume):
+                    raise DatabaseImplementationAuthorityError("owner-input inbox consumer is unavailable")
+                binding = self._owner_input_store_binding()
+                row = self._connection.execute(
+                    "SELECT value FROM daemon_execution_metadata WHERE key=?",
+                    ["owner_input_recovery_v1"],
+                ).fetchone()
+                if row is None:
+                    state = {"schema": "agent-supervisor/owner-input-recovery@1",
+                             "owner_id": self._owner_input_owner_id, "store_binding": binding,
+                             "cursor": 0, "retry_after_ms": 0, "failure_count": 0,
+                             "failed_delivery_id": "", "error_type": ""}
+                    # Bind the original store namespace even if the process
+                    # exits during delivery before an acknowledgement is saved.
+                    self._persist_owner_input_recovery(state)
+                else:
+                    raw = row["value"] if isinstance(row, Mapping) else row[0]
+                    state = json.loads(raw)
+                    keys = {"schema", "owner_id", "store_binding", "cursor", "retry_after_ms",
+                            "failure_count", "failed_delivery_id", "error_type"}
+                    if (type(state) is not dict or set(state) != keys
+                            or state["schema"] != "agent-supervisor/owner-input-recovery@1"
+                            or state["owner_id"] != self._owner_input_owner_id
+                            or state["store_binding"] != binding
+                            or any(type(state[name]) is not int or state[name] < 0
+                                   for name in ("cursor", "retry_after_ms", "failure_count"))
+                            or type(state["failed_delivery_id"]) is not str
+                            or len(state["failed_delivery_id"]) > 512
+                            or type(state["error_type"]) is not str or len(state["error_type"]) > 128):
+                        raise DatabaseImplementationAuthorityError("owner-input recovery binding/state differs; no cursor reset")
+                state_writable = True
+                now = self._clock_ms()
+                if type(now) is not int or now < 0:
+                    raise DatabaseImplementationAuthorityError("owner-input retry clock is invalid")
+                if state["retry_after_ms"] > now:
+                    self._owner_input_retry_deadline_ms = state["retry_after_ms"]
+                    return observation("deferred", retry_pending=True)
+                result = consume(owner_id=self._owner_input_owner_id, deliver=self._owner_input_handler,
+                                 after_event_cursor=state["cursor"], limit=32,
+                                 delivery_scope=content_identity(binding))
+                if (not isinstance(result, Mapping) or result.get("status") not in {"idle", "delivered", "deferred"}
+                        or type(result.get("cursor")) is not int or result["cursor"] < state["cursor"]
+                        or any(type(result.get(name)) is not list
+                               or any(type(item) is not str for item in result[name])
+                               for name in ("delivered", "skipped"))
+                        or type(result.get("failed_delivery_id")) is not str
+                        or len(result["failed_delivery_id"]) > 512
+                        or type(result.get("error_type")) is not str
+                        or result.get("action_authority") is not False
+                        or result.get("completion_authority") is not False):
+                    raise DatabaseImplementationAuthorityError("owner-input consumer acknowledgement is malformed")
+                # A callback cannot move an acknowledgement to a different
+                # store epoch. Preserve the original cursor on any drift.
+                state_writable = False
+                if self._owner_input_store_binding() != binding:
+                    raise DatabaseImplementationAuthorityError("owner-input store changed across delivery")
+                state_writable = True
+                next_state = {**state, "cursor": result["cursor"]}
+                if result["status"] == "deferred":
+                    next_state = failed(next_state, result["error_type"], result["failed_delivery_id"])
+                else:
+                    next_state.update(retry_after_ms=0, failure_count=0,
+                                      failed_delivery_id="", error_type="")
+                self._persist_owner_input_recovery(next_state)
+                state = next_state
+                self._owner_input_retry_deadline_ms = state["retry_after_ms"] or None
+                return {**dict(result), "failure_count": state["failure_count"],
+                        "retry_after_ms": state["retry_after_ms"], "retry_pending": False}
+        except Exception as exc:
+            # Notification/transport failure must not monopolize independent
+            # ready tasks. Never overwrite a cursor from another store/owner.
+            if state_writable:
+                try:
+                    if self._owner_input_store_binding() == binding:
+                        next_state = failed(state, type(exc).__name__, state["failed_delivery_id"])
+                        self._persist_owner_input_recovery(next_state)
+                        state = next_state
+                        self._owner_input_retry_deadline_ms = state["retry_after_ms"]
+                except Exception:
+                    pass
+            result = observation("deferred", reason="owner_input_unavailable")
+            result["error_type"] = type(exc).__name__
+            return result
 
     def _run_once_impl(self) -> dict[str, Any]:
         """One database-authoritative pass: resume inflight or claim new work."""
@@ -81320,6 +81540,9 @@ class DatabaseImplementationDaemon:
             # With no different canonical candidate, retain the existing
             # read-only deferral instead of refreshing coordination ready rows.
             raise retained.error
+        if self._owner_input_owner_id:
+            self._owner_input_pass_result = self._drain_owner_input_handoffs()
+            self._idle_recovery_prefix["owner_input_recovery"] = dict(self._owner_input_pass_result)
         attempt = self.claim_next(exclude_task_cids=retained.excluded_task_cids)
         orphan_claim_reconciliations = list(
             self._last_orphan_claim_reconciliations

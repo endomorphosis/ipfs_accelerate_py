@@ -77,6 +77,7 @@ from .intent_repository import (
     QueueEntry,
     open_intent_repository,
     task_projection_spec_cid,
+    task_authority_spec_cid,
 )
 
 # ---------------------------------------------------------------------------
@@ -5197,6 +5198,90 @@ class DatabaseTaskSource:
         return self._intent.owner_input_handoffs(
             owner_id=owner_id, limit=limit, after_event_cursor=after_event_cursor,
         )
+
+    def consume_owner_input_handoffs(
+        self, *, owner_id: str, deliver: Any, after_event_cursor: int = 0,
+        limit: int = 32, delivery_scope: str = "",
+    ) -> Mapping[str, Any]:
+        """Deliver an acknowledged prefix of the existing durable owner inbox.
+
+        The normal owner loop retains ``cursor`` in its execution metadata.
+        Failed/unknown delivery leaves that event pending; a retry uses the
+        same delivery identity. Receivers must deduplicate that identity and
+        revalidate current authority before acting. No task or evidence is
+        changed here, and notification never grants execution or approval.
+        """
+        if not callable(deliver):
+            raise TaskSourceBoundsError("owner-input deliver must be callable")
+        if not isinstance(owner_id, str):
+            raise TaskSourceBoundsError("owner-input owner must be text")
+        owner_id = owner_id.strip()
+        if type(after_event_cursor) is not int or after_event_cursor < 0:
+            raise TaskSourceBoundsError("owner-input cursor must be nonnegative")
+        if type(limit) is not int or not 1 <= limit <= MAX_QUERY_LIMIT:
+            raise TaskSourceBoundsError("owner-input batch limit is out of bounds")
+        if type(delivery_scope) is not str or len(delivery_scope.encode("utf-8")) > 1024:
+            raise TaskSourceBoundsError("owner-input delivery scope is out of bounds")
+        # Release the read session before calling external notification code.
+        with self._intent.read_session():
+            rows = self.owner_input_handoffs(
+                owner_id=owner_id, limit=limit, after_event_cursor=after_event_cursor,
+            )
+            selected = []
+            cursor = after_event_cursor
+            for row in rows:
+                if (row["owner_id"] != owner_id or type(row["event_cursor"]) is not int
+                        or row["event_cursor"] <= cursor):
+                    raise TaskSourceIntegrityError("owner-input inbox owner/order differs")
+                cursor = row["event_cursor"]
+                selected.append(dict(row))
+        result: dict[str, Any] = {
+            "status": "idle", "cursor": after_event_cursor, "delivered": [],
+            "skipped": [], "failed_delivery_id": "", "error_type": "",
+            "action_authority": False, "completion_authority": False,
+        }
+        for row in selected:
+            # Earlier callbacks can change later tasks or handoffs. Sampling
+            # before each notification still grants no execution authority.
+            with self._intent.read_session():
+                fresh = self.owner_input_handoffs(
+                    owner_id=owner_id, after_event_cursor=row["event_cursor"] - 1,
+                    limit=1,
+                )
+                task = self._intent.get_task(row["task_cid"])
+                current = bool(
+                    fresh and dict(fresh[0]) == row
+                    and task is not None and task["status"] == "blocked"
+                    and task_authority_spec_cid(task) == row["task_authority_spec_cid"]
+                )
+            if not current:
+                result["skipped"].append(row["request_id"])
+                result["cursor"] = row["event_cursor"]
+                continue
+            row["missing_fields"] = tuple(row["missing_fields"])
+            delivery_id = content_identity({
+                "owner_input_handoff": {
+                    **row, "missing_fields": list(row["missing_fields"]),
+                }, "delivery_scope": delivery_scope,
+            })
+            notification = MappingProxyType({
+                **row, "schema": "agent-supervisor/owner-input-notification@1",
+                "delivery_id": delivery_id, "action_authority": False,
+                "completion_authority": False, "delivery_scope": delivery_scope,
+            })
+            try:
+                acknowledged = deliver(notification) is True
+                error_type = "" if acknowledged else "not_acknowledged"
+            except Exception as exc:
+                acknowledged, error_type = False, type(exc).__name__
+            if not acknowledged:
+                result.update(status="deferred", failed_delivery_id=delivery_id,
+                              error_type=error_type)
+                break
+            result["delivered"].append(delivery_id)
+            result["cursor"] = row["event_cursor"]
+            result["status"] = "delivered"
+        return MappingProxyType(result)
 
     def record_evidence(
         self,
