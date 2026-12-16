@@ -1,0 +1,783 @@
+{
+  "base_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+  "current_main_when_preserved": "cee201f14e69211149a0f0f3a0e16a2405d06b87",
+  "existing_private_qualification_is_not_ordinary_SDK_or_production_qualification": true,
+  "files": [
+    {
+      "AST_parse_passed": true,
+      "after_bytes": 475387,
+      "after_git_blob": "e5ab4254ce08e3fedac25a374fa4957ce77a9460",
+      "after_sha256": "bdf9b21e1b96e7cb9691d10917dc6ac0b351b6226ade467a9cc5c6c093066a6e",
+      "before_git_blob": "192056935e5a21c3b5964ff61c92c3a76392a819",
+      "before_sha256": "980ae2dee0ffe4ac6f7de71d72823f35cb5e24c02c0d3e915e00bb50b0e7bbaf",
+      "mode": "100644",
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/intent_repository.py",
+      "reconstruction_verified": true
+    },
+    {
+      "AST_parse_passed": true,
+      "after_bytes": 225447,
+      "after_git_blob": "1fda205c6fe82c818a0c6f9e71dece4321a21410",
+      "after_sha256": "1804ae4d30479cfcb4bdb42cc6773c5aff612d6808b8912cc4a725e8216977ca",
+      "before_git_blob": "d34cf233109cb85992da9fe8e3788cab08ca53d7",
+      "before_sha256": "433692e47bfca8523ac3a71d52de8d6b446f5d89f65bbbe61be4ca9e79333341",
+      "mode": "100644",
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/database_task_source.py",
+      "reconstruction_verified": true
+    },
+    {
+      "AST_parse_passed": true,
+      "after_bytes": 40020,
+      "after_git_blob": "b651c2d5ed82f084ed49d2e38b7efc889f8300e3",
+      "after_sha256": "9d38650ae904e37e9781087fadeaa9f6a5d74d180e662c509f35404b899c3467",
+      "before_git_blob": "9e1149085f7e2851faedac1bca1b1b89fe29cbe7",
+      "before_sha256": "5958b6ec259446ec1f1d568b63ff975ceff7d818488169b24a419d442f9e9901",
+      "mode": "100644",
+      "path": "test/api/test_agent_supervisor_owner_input_handoffs.py",
+      "reconstruction_verified": true
+    }
+  ],
+  "new_tests_executed": false,
+  "original_git_database_incomplete": true,
+  "original_git_database_modified": false,
+  "original_observations": [
+    {
+      "bytes": 1867,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 5,
+      "passed": 6,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v10.xml",
+      "sha256": "e8fd3f1a7a3812d238373e1455de14bf3cd42fbdec881986d939c81a61508de2",
+      "skipped": 0,
+      "testcases": 11
+    },
+    {
+      "bytes": 1512,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 11,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-GREEN-v01.xml",
+      "sha256": "ef71d4c817395bc648547c5461b4d56e89950c5cff64b2ddcf4a8ce81fbf5634",
+      "skipped": 0,
+      "testcases": 11
+    },
+    {
+      "bytes": 1576,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 12,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-01.xml",
+      "sha256": "d3450932e4897c451f70fe671010b4fbe69c2639fe5a553f7a3802e02b289533",
+      "skipped": 0,
+      "testcases": 12
+    },
+    {
+      "bytes": 1678,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 12,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-02.xml",
+      "sha256": "1b751591ee34b78512cd5ba6a75c300ce7ea926d72e07b69be95d580bc42fad2",
+      "skipped": 0,
+      "testcases": 12
+    },
+    {
+      "bytes": 1685,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 12,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-03.xml",
+      "sha256": "691da1669ac624f18cb73662e6a30245f6299c29b2c73e9d662cefd68dc329f7",
+      "skipped": 0,
+      "testcases": 12
+    },
+    {
+      "bytes": 1740,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 12,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-04.xml",
+      "sha256": "312c20fee915e5943bafb7350b7a6935580800810a55fed578f98ceddce34b66",
+      "skipped": 0,
+      "testcases": 12
+    },
+    {
+      "bytes": 1348,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 10,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-05.xml",
+      "sha256": "4aeef19e8fb2bfdb3f53f9b7f710b66ac0d340a8913acef7a4fbf39b8ba5c448",
+      "skipped": 0,
+      "testcases": 10
+    },
+    {
+      "bytes": 433,
+      "errors": 0,
+      "evidence": "recovered_hash_checked_recounted_original_XML_not_new_execution",
+      "failed": 0,
+      "passed": 2,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-SELECTOR-RETENTION-01.xml",
+      "sha256": "e9f004ef153f69a5069e70fc82d2e369070ac5d2a445e2a499897bb9a94c875e",
+      "skipped": 0,
+      "testcases": 2
+    }
+  ],
+  "original_sibling_artifact_inventory": [
+    {
+      "bytes": 982,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v03-command-closed.json",
+      "sha256": "62db0d0d28746495fc9547fcf34684627234bddb7b4048eaad389c02affd4267"
+    },
+    {
+      "bytes": 5773,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v05.xml",
+      "sha256": "7945f1ce163b697792a5fc66d3b82a9244f5fc2a8e51672785225091f6b0d595"
+    },
+    {
+      "bytes": 252,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-SELECTOR-RETENTION-01.log",
+      "sha256": "94b83632985d470000ac0ae7087c3bf4fba0c66d2a66540b3ecfe9681e5a666d"
+    },
+    {
+      "bytes": 2639,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-01-command-closed.json",
+      "sha256": "05919c8cafdf7b4f71544e5d0ca801dc5ac9f54700a65d1946b0e0f803a2e773"
+    },
+    {
+      "bytes": 245,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-02.log",
+      "sha256": "330f8a690b3067cfe28879007bd540237b609147eaf3f5b804172e026958389f"
+    },
+    {
+      "bytes": 2662,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v09.xml",
+      "sha256": "dfc7dad4dcbec4216fef00e78513df913523c68d5f3fb67fe7675906f088ae9a"
+    },
+    {
+      "bytes": 1505,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v03.xml",
+      "sha256": "20b5b31de78149338a5087b2dbb43cfb997c3f7efa78f9dc4e95bdd90de78e08"
+    },
+    {
+      "bytes": 2786,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/READY-existing-advisory-wait-filter-PRIVATE71-small-v01.json",
+      "sha256": "d898b76aebeea0616fe911eca4d660cca1d2605312ebed9371e38d007718bc9f"
+    },
+    {
+      "bytes": 5377,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-COLLECT-v01.log",
+      "sha256": "cb81ac7e505bd2bca570f508d6c1d4c31567061d955e4f78c8d469f6a99a5b51"
+    },
+    {
+      "bytes": 1576,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-01.xml",
+      "sha256": "d3450932e4897c451f70fe671010b4fbe69c2639fe5a553f7a3802e02b289533"
+    },
+    {
+      "bytes": 1350,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-SELECTOR-RETENTION-01-command-closed.json",
+      "sha256": "81487575c881f2dbafaaa2e2fe8ad85f939ca2bb29e9f14443154843b921c1e6"
+    },
+    {
+      "bytes": 39377,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-static-edges-v01.json",
+      "sha256": "e12f94c30f254b3be18d73ed83c89ce4836486245c535e85ee3755b386ba498e"
+    },
+    {
+      "bytes": 1160,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-GREEN-v01-command-closed.json",
+      "sha256": "50b4b11280b0ecc85ab2b04a7df40f224f4c3d851689e7c1b55c94f03758b1b8"
+    },
+    {
+      "bytes": 3204,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/STATIC-advisory-filter-exact-three-posts-and-preservation-v01.json",
+      "sha256": "0733b58121f873348ade6018da4bc13a38fbf79c316967be82d30964bb701c0c"
+    },
+    {
+      "bytes": 1678,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-02.xml",
+      "sha256": "1b751591ee34b78512cd5ba6a75c300ce7ea926d72e07b69be95d580bc42fad2"
+    },
+    {
+      "bytes": 3975,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v08.xml",
+      "sha256": "df490729bd83301f1a1f4f67be015cd632e331647874bee532c9fb06a51a3b63"
+    },
+    {
+      "bytes": 1475,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v02.log",
+      "sha256": "b48ff6b19b7ec351cbdcb0978ff8a385c0a51ecb20e39085b00b054cacd21953"
+    },
+    {
+      "bytes": 2991,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-regression-tail-v01.py.DATA",
+      "sha256": "655773338cba8b7fb67cae01e61b416a5962241dc1e44567504c0b74457782af"
+    },
+    {
+      "bytes": 225381,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/database_task_source.before-advisory-filter.py.DATA",
+      "sha256": "433692e47bfca8523ac3a71d52de8d6b446f5d89f65bbbe61be4ca9e79333341"
+    },
+    {
+      "bytes": 245,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-03.log",
+      "sha256": "01575037a3c06e57e7306da575c7b6c720775e44a1d30dda3834c30c4b4b066a"
+    },
+    {
+      "bytes": 2375,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-05-command-closed.json",
+      "sha256": "269c1c18413ceaf8d417854ed1674ac76124e7b01c6eae57d2cbac0b4be4dbbb"
+    },
+    {
+      "bytes": 805,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-read-ledger-v03.json",
+      "sha256": "dc585a2e16d99371847d3d47425254ea23e477bd46916f1a6b7837a321330e90"
+    },
+    {
+      "bytes": 35177,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/selected-caller-runtime-static-search-v01.json",
+      "sha256": "b953ce0331927dc3e7fdf24212881ab288fc3f9764d2533ca830cf2fd9c6bee5"
+    },
+    {
+      "bytes": 1085,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-read-ledger-v04.json",
+      "sha256": "be49bc1f541927bec9e64828dc5e119a6f8d757450077b64e4bc4c0e3c258da8"
+    },
+    {
+      "bytes": 1155,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-COLLECT-v01-command-closed.json",
+      "sha256": "b22a04bb134f2a6e47aa2cdd5309ff94730f0dfe0b590bb272c31e96497a853d"
+    },
+    {
+      "bytes": 257,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-GREEN-v01.log",
+      "sha256": "21819423cd5c13a1c34533a1ade8848f5367ba0fb39218ba86db4e0b5739deac"
+    },
+    {
+      "bytes": 1874,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-SAME11-RED-closed-v10.json",
+      "sha256": "6a36ea27ab80f95709ebd854762894ee2459b5975c0fb02519e32761e09e363b"
+    },
+    {
+      "bytes": 333,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-read-ledger-v01.json",
+      "sha256": "3580b43783336f481fadde1ac178e2dadc2a7572cc9f2f9b80820df01bc7f585"
+    },
+    {
+      "bytes": 474711,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/intent_repository.before-advisory-filter.py.DATA",
+      "sha256": "980ae2dee0ffe4ac6f7de71d72823f35cb5e24c02c0d3e915e00bb50b0e7bbaf"
+    },
+    {
+      "bytes": 3612,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/private-pytest-qualification-command-v01.py.DATA",
+      "sha256": "3f596cd0df8fcfaa5d211ec2149c239f3c6117d434750ee6f131b2a256afe9e1"
+    },
+    {
+      "bytes": 1134,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-command-closed-v01.json",
+      "sha256": "963cb1355ad55b2a41f5d52f8bc4e3049b413041680081d01f4db48ea81036f1"
+    },
+    {
+      "bytes": 13175,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-static-existing-task-local-owner-input-consumer-trace-v01.json",
+      "sha256": "b5e4f8382ea813a2bafc877f996112a0539c5b494093e09027b6c7e5c063bae3"
+    },
+    {
+      "bytes": 3016,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/private-A-advisory-ready-filter-materialization-v01.json",
+      "sha256": "791c380fd5f037a104d77729db6a33983f9202e8a552b35769aebe71d2519b93"
+    },
+    {
+      "bytes": 4504,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v05.log",
+      "sha256": "6153339567101030a91ea9882452d02857a5711fb9490f2fde932e52b41b3e62"
+    },
+    {
+      "bytes": 245,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-04.log",
+      "sha256": "1bac4fa02e44d1ae54cea5d94ad5f3760d7fe489aac85e4b7d8fbcf92b7cfe1c"
+    },
+    {
+      "bytes": 3602,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/README-existing-advisory-wait-filter-workaround-v01.md",
+      "sha256": "ddd557298e70e7b8cb76eb2b00a45e44f5372e215748604d7f3266a2bf50f5b7"
+    },
+    {
+      "bytes": 216,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-COLLECT-v01.xml",
+      "sha256": "2d4027e00c1ec8a4a4061768e373042922a2641d417c0e3b98d8f76fc822204b"
+    },
+    {
+      "bytes": 1062,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v02-command-closed.json",
+      "sha256": "6a0b7ffaf20a281ffada6a3d9e6288e2b74588b057c1458f6dd076c744572d2f"
+    },
+    {
+      "bytes": 8836,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v04.xml",
+      "sha256": "3b749cf9d70f60fa69b8d2e2f1d890071488daee4c91f405d84d4391aef91006"
+    },
+    {
+      "bytes": 3348,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v08.log",
+      "sha256": "463e6bb76de136f97ce0abbe12bec0dc4e1fd0907acca7c70b6ac1498f95df9e"
+    },
+    {
+      "bytes": 1210,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/supervisor-current-source-static-ref-v01.json",
+      "sha256": "81f0c33fceee4a1ff77a3c70417e1a8e2eb5f07383e28fe375ea09d493d12c50"
+    },
+    {
+      "bytes": 2802,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-04-command-closed.json",
+      "sha256": "f8895df0aa5cf34695a7ec936fbabcd1e2911e1c16aef81a3cfb039f7c31fa04"
+    },
+    {
+      "bytes": 15373,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v04.log",
+      "sha256": "9a5155c7947894753f029f06b0c01f200e71edbaa2447bc2aa3f87539a916a90"
+    },
+    {
+      "bytes": 7518,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/exact-three-file-advisory-filter-forward-v01.patch.DATA",
+      "sha256": "dca4f03194ccaded0763f78fa891073a70695c38dc331ad7c08c056683cf806a"
+    },
+    {
+      "bytes": 245,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-01.log",
+      "sha256": "e199586a205dd542148a3400757bf30bd95369b3191e1ac1731448d1e6b03cda"
+    },
+    {
+      "bytes": 1021,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v05-command-closed.json",
+      "sha256": "026c2cdae5d26fea64bfdd8956107b3bafb8e8e6ec834623d5b217ef750ce497"
+    },
+    {
+      "bytes": 39483,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/owning-test.prior-wrong-new-helper-preserved.py.DATA",
+      "sha256": "60d285c0ab8d8fb4016651a9ffbb73803622911e36e37d443c3f04edfec4a33f"
+    },
+    {
+      "bytes": 32978,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/RESUME.before-user-resumed-private-advisory-filter-fix-v01.md.DATA",
+      "sha256": "f44838c2aa2e09c2de4903496ef6d4b187ffb702e7a87914bd1db5fe26e1d153"
+    },
+    {
+      "bytes": 2749,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-03-command-closed.json",
+      "sha256": "6e309d3c78da464894a29fee09e395ad62ceb0bc98bb39448e0eba862b54b2c5"
+    },
+    {
+      "bytes": 475,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/targeted-source-excerpt-unavailable-v01.json",
+      "sha256": "b96e9c67176ad977872bde7d7ca82a8104e518692b362277fed82ed4c477ad20"
+    },
+    {
+      "bytes": 9101,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/STATIC-datasets-validation-caller-boundary-handoff-v01.json",
+      "sha256": "8d7da9152fbdf29c7c6def78aec6f8bc4c47be10ed8b29d1c5b46b0ccc4a0a95"
+    },
+    {
+      "bytes": 64054,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/existing-recovery-planner-static-edges-v01.json",
+      "sha256": "08022d53c864d7e97d4bd8cdcbc4349b1632825f4ae4acbcaa68dfc686f0c4a9"
+    },
+    {
+      "bytes": 4188,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/datasets-caller-trace-read-ledger-v01.json",
+      "sha256": "e45864f246306d216eae55fd5c3e26c6414334af1d6ec36e34fcf14e16b5233f"
+    },
+    {
+      "bytes": 1512,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-GREEN-v01.xml",
+      "sha256": "ef71d4c817395bc648547c5461b4d56e89950c5cff64b2ddcf4a8ce81fbf5634"
+    },
+    {
+      "bytes": 39482,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/owning-test.fixture64-prior-timeout-preserved.py.DATA",
+      "sha256": "190543dce3301ba89b1757aa8a7c70222a9d602c0ccf0b072e62094717beda5b"
+    },
+    {
+      "bytes": 1978,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v10.log",
+      "sha256": "aba4ed4914bd705839ce3e1b76e33ab94138ee1ed197dc5fa74ba2d3ad65d132"
+    },
+    {
+      "bytes": 433,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-SELECTOR-RETENTION-01.xml",
+      "sha256": "e9f004ef153f69a5069e70fc82d2e369070ac5d2a445e2a499897bb9a94c875e"
+    },
+    {
+      "bytes": 983,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v04-command-closed.json",
+      "sha256": "db995c47b3d18008763da7042e7751bff40cdafafc68346ba902b84f999a2e8e"
+    },
+    {
+      "bytes": 2858,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/two-product-advisory-filter-forward-v01.patch.DATA",
+      "sha256": "139eafbfab85c7fccbd563e58676121600a246788d01b6a6115f251c75cc6ce2"
+    },
+    {
+      "bytes": 559,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-private-dependency-closure-control-self-improvement-v02.json",
+      "sha256": "85ec8bc0b7af5a22756bb4a83682f3507bfc0c923071d386a9befebec99fb958"
+    },
+    {
+      "bytes": 1022,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v06-command-closed.json",
+      "sha256": "9039afd0841b88372380c34aaa1c4a6e25c95e1009332ba273681b7510035d8d"
+    },
+    {
+      "bytes": 1406,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/CLOSED-private-selector71-handoff-and-persistent-resume-v01.json",
+      "sha256": "4c6faf3c6c2f1bd43ac30cb12d6fe0d5ff4f664f9f252ad5ddd84a1dd6deffc2"
+    },
+    {
+      "bytes": 6648,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-static-advisory-overlay-selector-candidate-v02.json",
+      "sha256": "ca579f069c85734b6121c2aa4c025d1788d284cfb2cb70d0a9ededb2c8bad019"
+    },
+    {
+      "bytes": 1307,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v02.xml",
+      "sha256": "b77e8cf2a147999ecd20bea2ec5bab0fe21cd2f6fa322841f945c00aabad9b72"
+    },
+    {
+      "bytes": 245,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-05.log",
+      "sha256": "5dd74119a3e200502393de52b6ea0cf1643b130b283424b779a87b53056151f9"
+    },
+    {
+      "bytes": 1041,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v07-command-closed.json",
+      "sha256": "f9ee0c1b16e502804be350043e3c0a8319fdbf7796fbd594003ef447354fbf9d"
+    },
+    {
+      "bytes": 9206,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/existing-owner-input58-retention-actual-collected-batches-v01.json",
+      "sha256": "62ca18fcf09f71fae571010a92481f51a9e4e453ecf8674c3c905bbcd900dee0"
+    },
+    {
+      "bytes": 1325,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v01.log",
+      "sha256": "ba466cf9d78b6c1b495837d1a5b4daee951b1fb6ac86d76ab73b2216f633463c"
+    },
+    {
+      "bytes": 1867,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v10.xml",
+      "sha256": "e8fd3f1a7a3812d238373e1455de14bf3cd42fbdec881986d939c81a61508de2"
+    },
+    {
+      "bytes": 6209,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-closed-contract-v01.json",
+      "sha256": "10372223d1c508e1086cbb9d964c98f8ab9017ddba5141a3713a0c523ade44ce"
+    },
+    {
+      "bytes": 19413,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/SEALED-existing-task-source-advisory-wait-filter-three-file-fix-v01.json",
+      "sha256": "ce5597f6d0978f7fabd915f651d1c71f39af4a2198e659ac6d942db2361beef9"
+    },
+    {
+      "bytes": 1151,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v08-command-closed.json",
+      "sha256": "4b6d188073ef5be22e21c6806d6948efaf8e18a900f7c3ba371024cf3a5de829"
+    },
+    {
+      "bytes": 1151,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v09-command-closed.json",
+      "sha256": "698ae4b1ceeea146bfe946b45546c0b657a49fd08c2cff775d9750801fffabe9"
+    },
+    {
+      "bytes": 1152,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RED-v10-command-closed.json",
+      "sha256": "f24e66691026af330e5ee1b28b75e787772b7740a72291495850d0740e39f539"
+    },
+    {
+      "bytes": 35760,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/owning-owner-input-test.before.py.DATA",
+      "sha256": "5958b6ec259446ec1f1d568b63ff975ceff7d818488169b24a419d442f9e9901"
+    },
+    {
+      "bytes": 1273,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v07.xml",
+      "sha256": "1851d03110a201f462dcc33fb63cfdb0611c3048f40e64be986a1bd780579edc"
+    },
+    {
+      "bytes": 585,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-read-ledger-v02.json",
+      "sha256": "fe70f82ef4ee50e91580c109fd585b52851508fd4b7fc158625ce606f943bb43"
+    },
+    {
+      "bytes": 2666,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-ready-filter-exact-private-child-of-759351a5-v01.bundle",
+      "sha256": "93e3c299a41209e44062b2dcfb84e1b4e1d79b497016997a9fa9a1aac1d9ddc1"
+    },
+    {
+      "bytes": 225447,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/database_task_source.after-advisory-filter-v01.py.DATA",
+      "sha256": "1804ae4d30479cfcb4bdb42cc6773c5aff612d6808b8912cc4a725e8216977ca"
+    },
+    {
+      "bytes": 2,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v06.log",
+      "sha256": "bd43c62d6ccc0ceb731444123576f0ee21f5f66bfd673edacd95e52e724b4fa6"
+    },
+    {
+      "bytes": 475387,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/intent_repository.after-advisory-filter-v01.py.DATA",
+      "sha256": "bdf9b21e1b96e7cb9691d10917dc6ac0b351b6226ade467a9cc5c6c093066a6e"
+    },
+    {
+      "bytes": 38751,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/owning-test.before-fixture-memory-reduction-v01.py.DATA",
+      "sha256": "de17571e57a3bea596ebb8ae37d888e7464d566547f110da13ee32cfb10b943c"
+    },
+    {
+      "bytes": 1348,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-05.xml",
+      "sha256": "4aeef19e8fb2bfdb3f53f9b7f710b66ac0d340a8913acef7a4fbf39b8ba5c448"
+    },
+    {
+      "bytes": 1064,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v07.log",
+      "sha256": "ca42789c91b15fe63a9525d0874cd6410e1c83bfde29e86aeed61619bd6957cb"
+    },
+    {
+      "bytes": 1231,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/launcher-subtrace-source-identity-v01.json",
+      "sha256": "303bdec1760c62f58869f9faf6f152dbee19f1273d7dbc57ee452e32d8e37fea"
+    },
+    {
+      "bytes": 4308,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-existing-advisory-ready-filter-local-commit-and-bundle-v01.json",
+      "sha256": "0ef5ac3921757872db97ae42795608cc1bb2342e5dad4d5ac259c6fc778d5253"
+    },
+    {
+      "bytes": 1667,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v03.log",
+      "sha256": "1e77c7b8fd0b41316faafe91b27cde753c2ae829962bb485fb41c8d7c5b94658"
+    },
+    {
+      "bytes": 3694,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v09.log",
+      "sha256": "9232c61b1becc17ade32b0fae43d240819cf1e5e9ad6a5316eb11a03dbe081b1"
+    },
+    {
+      "bytes": 2742,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-02-command-closed.json",
+      "sha256": "40c9615d6a8e2dae072c5e44999ff0853f4ef2e86d2cd18b7a0292aa5d470b89"
+    },
+    {
+      "bytes": 40020,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/test_agent_supervisor_owner_input_handoffs.after-advisory-filter-v01.py.DATA",
+      "sha256": "9d38650ae904e37e9781087fadeaa9f6a5d74d180e662c509f35404b899c3467"
+    },
+    {
+      "bytes": 1685,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-03.xml",
+      "sha256": "691da1669ac624f18cb73662e6a30245f6299c29b2c73e9d662cefd68dc329f7"
+    },
+    {
+      "bytes": 1151,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RED-v01.xml",
+      "sha256": "d144141fa1965fff8c5703b3f90a23c31d9f06397a008f0a482d299208bf620e"
+    },
+    {
+      "bytes": 1740,
+      "disposition": "original_retained_local_not_published_raw",
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-04.xml",
+      "sha256": "312c20fee915e5943bafb7350b7a6935580800810a55fed578f98ceddce34b66"
+    }
+  ],
+  "patch_bytes": 7518,
+  "patch_sha256": "dca4f03194ccaded0763f78fa891073a70695c38dc331ad7c08c056683cf806a",
+  "raw_source_ancestry_imported": false,
+  "remaining_adoption": "Existing primary owner chooses canonical adoption and broader qualification; this publication preserves the exact candidate only.",
+  "reported_limitations": [
+    "RED-v01-v03 collection missing exact tracked dependency packages; zero test credit",
+    "RED-v04-v05 512MiBvirtual setup memory errors/traceback error; zero assertion credit",
+    "RED-v06 64MB fixture timeout; no credit",
+    "RED-v07 128MBfixture/512MiBvirtual setup error",
+    "RED-v08 1GiBvirtual setup errors",
+    "RED-v09 actual4 assertion failures plus6 mistaken-new-helper failures, helper corrected before cleanREDv10",
+    "RED-v10 actualSAME11=6P5F beforeproductpatch",
+    "pre-send ASCII guard rejected message before dispatch; no UNKNOWN effect"
+  ],
+  "runtime_activated": false,
+  "schema": "recovered-advisory-filter-preservation/v1",
+  "sealed_report_pins_rechecked": [
+    {
+      "bytes": 1512,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-GREEN-v01.xml",
+      "sha256": "ef71d4c817395bc648547c5461b4d56e89950c5cff64b2ddcf4a8ce81fbf5634"
+    },
+    {
+      "bytes": 1160,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-GREEN-v01-command-closed.json",
+      "sha256": "50b4b11280b0ecc85ab2b04a7df40f224f4c3d851689e7c1b55c94f03758b1b8"
+    },
+    {
+      "bytes": 1576,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-01.xml",
+      "sha256": "d3450932e4897c451f70fe671010b4fbe69c2639fe5a553f7a3802e02b289533"
+    },
+    {
+      "bytes": 2639,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-01-command-closed.json",
+      "sha256": "05919c8cafdf7b4f71544e5d0ca801dc5ac9f54700a65d1946b0e0f803a2e773"
+    },
+    {
+      "bytes": 1678,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-02.xml",
+      "sha256": "1b751591ee34b78512cd5ba6a75c300ce7ea926d72e07b69be95d580bc42fad2"
+    },
+    {
+      "bytes": 2742,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-02-command-closed.json",
+      "sha256": "40c9615d6a8e2dae072c5e44999ff0853f4ef2e86d2cd18b7a0292aa5d470b89"
+    },
+    {
+      "bytes": 1685,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-03.xml",
+      "sha256": "691da1669ac624f18cb73662e6a30245f6299c29b2c73e9d662cefd68dc329f7"
+    },
+    {
+      "bytes": 2749,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-03-command-closed.json",
+      "sha256": "6e309d3c78da464894a29fee09e395ad62ceb0bc98bb39448e0eba862b54b2c5"
+    },
+    {
+      "bytes": 1740,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-04.xml",
+      "sha256": "312c20fee915e5943bafb7350b7a6935580800810a55fed578f98ceddce34b66"
+    },
+    {
+      "bytes": 2802,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-04-command-closed.json",
+      "sha256": "f8895df0aa5cf34695a7ec936fbabcd1e2911e1c16aef81a3cfb039f7c31fa04"
+    },
+    {
+      "bytes": 1348,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-RETENTION-05.xml",
+      "sha256": "4aeef19e8fb2bfdb3f53f9b7f710b66ac0d340a8913acef7a4fbf39b8ba5c448"
+    },
+    {
+      "bytes": 2375,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-RETENTION-05-command-closed.json",
+      "sha256": "269c1c18413ceaf8d417854ed1674ac76124e7b01c6eae57d2cbac0b4be4dbbb"
+    },
+    {
+      "bytes": 433,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/advisory-overlay-SELECTOR-RETENTION-01.xml",
+      "sha256": "e9f004ef153f69a5069e70fc82d2e369070ac5d2a445e2a499897bb9a94c875e"
+    },
+    {
+      "bytes": 1350,
+      "path": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/actual-advisory-overlay-SELECTOR-RETENTION-01-command-closed.json",
+      "sha256": "81487575c881f2dbafaaa2e2fe8ad85f939ca2bb29e9f14443154843b921c1e6"
+    }
+  ],
+  "source_commit_reported": "628a658d8c5b305150537bafb4d0face8c12dce5",
+  "source_repository": "/home/barberb/codex-recovery/2026-12-16/multi-agent-config-wait-workaround-private-v01/private-A-advisory-ready-filter-v01"
+}
