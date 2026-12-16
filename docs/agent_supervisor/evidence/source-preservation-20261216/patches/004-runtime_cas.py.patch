@@ -1,0 +1,43 @@
+--- a/ipfs_accelerate_py/agent_supervisor/runtime/runtime_cas.py
++++ b/ipfs_accelerate_py/agent_supervisor/runtime/runtime_cas.py
+@@ -26,7 +26,6 @@
+ import json
+ import math
+ import os
+-import stat
+ import tempfile
+ import threading
+ import time
+@@ -1071,21 +1070,11 @@
+ SharedCAS = DirectorySharedImmutableStore
+ 
+ 
+-def _sync_directory(path: Path, *, existing_parent: bool = False) -> None:
++def _sync_directory(path: Path) -> None:
+     """Commit directory entries as well as file contents before acknowledging."""
+ 
+-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NONBLOCK", 0)
++    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+     try:
+-        descriptor = os.open(path, flags)
+-    except PermissionError:
+-        # Reopening an existing store requires only search access to its
+-        # ancestors. Never waive the sync for a directory we just modified.
+-        if existing_parent:
+-            return
+-        raise
+-    try:
+-        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+-            raise NotADirectoryError(path)
+         os.fsync(descriptor)
+     finally:
+         os.close(descriptor)
+@@ -1102,7 +1091,7 @@
+     # Also complete a directory creation whose previous acknowledgement failed
+     # before syncing its parent. It may already be visible to this retry.
+     _sync_directory(current)
+-    _sync_directory(current.parent, existing_parent=True)
++    _sync_directory(current.parent)
+     for directory in reversed(missing):
+         directory.mkdir(mode=0o700, exist_ok=True)
+         _sync_directory(directory)

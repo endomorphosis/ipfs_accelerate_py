@@ -1,0 +1,509 @@
+--- a/ipfs_accelerate_py/agent_supervisor/task_sources/board_stall_watchdog.py
++++ b/ipfs_accelerate_py/agent_supervisor/task_sources/board_stall_watchdog.py
+@@ -3,10 +3,14 @@
+ One tick reads the catalogue. When no task is ready or in progress and some
+ task is still incomplete, the tick runs ``release_dependency_satisfied_blocks``.
+ That release creates resolution subgoals and completes a goal only from a
+-recorded result. When that release changes nothing, the tick starts one repair
+-subagent for that stall. The repair subagent runs the same release again. It
+-does not set a task ready, grant admission, remove an operator hold, or start
+-the scientific executor.
++recorded result. When that release changes nothing and the remaining tasks are
++publication or review holds, the tick records an external wait and does not
++start a repair. Any other unchanged board starts one repair subagent. The
++repair subagent runs the same release again. A goal whose own tasks are
++already terminal is closed as provisionally complete in that same tick, in
++one transaction, and only while the catalogue stays under its byte cap.
++The repair subagent does not set a task ready, grant admission, remove an
++operator hold, or start the scientific executor.
+ """
+ 
+ from __future__ import annotations
+@@ -33,8 +37,214 @@
+ )
+ ACTIVE_STATUSES = frozenset({"ready", "in_progress", "retrying"})
+ QUIET_ACTIONS = frozenset(
+-    {"continue", "idle_complete", "stall_recorded", "database_busy"}
++    {
++        "continue",
++        "idle_complete",
++        "stall_recorded",
++        "external_wait",
++        "database_busy",
++    }
+ )
++_EXTERNAL_HELD_DECISIONS = frozenset(
++    {
++        "substantive_review_or_publication_hold",
++        "substantive_authored_hold",
++        "dependencies_open",
++        "unclassified_blocked_reason",
++        "authority_flag_hold",
++        "runtime_authority_hold",
++        "active_block",
++    }
++)
++_EXTERNAL_PENDING_MISSING = frozenset(
++    {
++        "required:bound_current_evidence",
++        "required:explicit_acceptance",
++    }
++)
++# Same external file cap the storage-concurrency audit records. Do not raise it.
++CATALOGUE_STORAGE_CAP_BYTES = 134217728
++
++
++def closeout_storage_refusal(
++    *,
++    size: int,
++    total_blocks: int,
++    free_blocks: int,
++    block_size: int,
++    reserve_blocks: int,
++) -> str:
++    """Return storage_cap when a closeout must not allocate, else an empty string."""
++
++    if size >= CATALOGUE_STORAGE_CAP_BYTES or block_size <= 0 or reserve_blocks < 1:
++        return "storage_cap"
++    projected = total_blocks + max(0, reserve_blocks - free_blocks)
++    if projected * block_size >= CATALOGUE_STORAGE_CAP_BYTES:
++        return "storage_cap"
++    return ""
++
++
++def _catalogue_blocks(connection: Any) -> tuple[int, int, int]:
++    row = connection.execute("PRAGMA database_size").fetchone()
++    if row is None or len(row) < 6:
++        raise BoardStallWatchdogError("catalogue block size is unavailable")
++    return int(row[2]), int(row[3]), int(row[5])
++
++
++def _goal_rows(connection: Any) -> list[dict[str, Any]]:
++    return [
++        {
++            "goal_cid": str(row[0]),
++            "goal_alias": str(row[1]),
++            "parent_goal_cid": str(row[2] or ""),
++            "status": str(row[3]),
++            "revision": int(row[4]),
++        }
++        for row in connection.execute(
++            """
++            SELECT goal_cid, goal_alias, parent_goal_cid, status, revision
++            FROM goals
++            """
++        ).fetchall()
++    ]
++
++
++def _task_rows(connection: Any) -> list[dict[str, str]]:
++    return [
++        {"goal_cid": str(row[0]), "status": str(row[1])}
++        for row in connection.execute("SELECT goal_cid, status FROM tasks").fetchall()
++    ]
++
++
++def apply_provisional_goal_closeout(database: Path) -> dict[str, Any]:
++    """Close finished goals in one transaction. Tasks and authority stay put.
++
++    A WAL or a file already at the byte cap refuses the write. The receipt
++    keeps completion authority and legal acceptance false.
++    """
++
++    from .duckdb_state import exclusive_file_lock
++    from .intent_repository import open_intent_repository
++    from ..objectives.goal_completion import (
++        plan_provisional_goal_closeout,
++        provisional_goal_receipt,
++    )
++
++    path = Path(database)
++    empty: dict[str, Any] = {
++        "changed_aliases": [],
++        "refused": "",
++        "completion_authority": False,
++    }
++    wal = path.with_name(path.name + ".wal")
++    if wal.is_file():
++        return {**empty, "refused": "wal_present"}
++    size = path.stat().st_size if path.is_file() else 0
++    if size >= CATALOGUE_STORAGE_CAP_BYTES:
++        return {**empty, "refused": "storage_cap"}
++
++    import duckdb
++
++    preview = duckdb.connect(str(path), read_only=True)
++    try:
++        block_size, total_blocks, free_blocks = _catalogue_blocks(preview)
++        plan = plan_provisional_goal_closeout(
++            _goal_rows(preview),
++            _task_rows(preview),
++        )
++    finally:
++        preview.close()
++    if not plan:
++        return empty
++    reserve = max(2, (len(plan) + 7) // 8)
++    refusal = closeout_storage_refusal(
++        size=size,
++        total_blocks=total_blocks,
++        free_blocks=free_blocks,
++        block_size=block_size,
++        reserve_blocks=reserve,
++    )
++    if refusal:
++        return {**empty, "refused": refusal}
++    lock_path = path.with_name(f".{path.name}.intent.lock")
++    changed: list[str] = []
++    with exclusive_file_lock(lock_path, timeout_seconds=30.0):
++        if wal.is_file() or path.stat().st_size >= CATALOGUE_STORAGE_CAP_BYTES:
++            return {**empty, "refused": "storage_cap" if not wal.is_file() else "wal_present"}
++        connection = duckdb.connect(str(path))
++        try:
++            connection.execute("BEGIN TRANSACTION")
++            try:
++                fresh = plan_provisional_goal_closeout(
++                    _goal_rows(connection),
++                    _task_rows(connection),
++                )
++                if [item["goal_alias"] for item in fresh] != [
++                    item["goal_alias"] for item in plan
++                ]:
++                    connection.execute("ROLLBACK")
++                    return {**empty, "refused": "plan_changed"}
++                repo = open_intent_repository(
++                    bound_connection=connection,
++                    owner_id="provisional-goal-closeout",
++                    install_schema=False,
++                    evidence_freshness_seconds=3600,
++                )
++                for item in fresh:
++                    receipt = provisional_goal_receipt(item)
++                    if receipt.get("completion_authority") is not False:
++                        raise BoardStallWatchdogError(
++                            "provisional closeout receipt claimed completion authority"
++                        )
++                    result = repo.cas_goal_status(
++                        goal_cid=str(item["goal_cid"]),
++                        expected_revision=int(item["expected_revision"]),
++                        new_status="provisionally_complete",
++                        receipt=receipt,
++                    )
++                    if result.changed is not True:
++                        raise BoardStallWatchdogError(
++                            "provisional closeout left a finished goal unchanged"
++                        )
++                    changed.append(str(item["goal_alias"]))
++                connection.execute("COMMIT")
++            except BaseException:
++                try:
++                    connection.execute("ROLLBACK")
++                except Exception:
++                    pass
++                raise
++        finally:
++            connection.close()
++    if path.stat().st_size >= CATALOGUE_STORAGE_CAP_BYTES or wal.is_file():
++        raise BoardStallWatchdogError(
++            "provisional closeout reached the catalogue storage cap"
++        )
++    return {
++        "changed_aliases": changed,
++        "refused": "",
++        "completion_authority": False,
++    }
++
++
++def _attach_closeout(
++    decision: dict[str, Any],
++    closeout: Mapping[str, Any] | None,
++) -> dict[str, Any]:
++    if closeout is not None:
++        decision["goal_closeout"] = dict(closeout)
++    return decision
++
++
++def _closeout_for_repo(repo: Any) -> dict[str, Any] | None:
++    """Close finished goals when the repository owns a filesystem catalogue."""
++
++    if getattr(repo, "uses_bound_connection", False) is True:
++        return None
++    path = getattr(repo, "database_path", None)
++    if not isinstance(path, Path) or not path.is_file():
++        return None
++    return apply_provisional_goal_closeout(path)
+ 
+ 
+ class BoardStallWatchdogError(RuntimeError):
+@@ -123,11 +333,41 @@
+     }
+ 
+ 
++def release_is_external_wait(release_result: Mapping[str, Any] | None) -> bool:
++    """True when another release call cannot record the missing result.
++
++    An empty release result is not an external wait. The repair subagent still
++    gets one attempt in that case. A classified publication, review, or
++    missing-evidence residue does not.
++    """
++
++    if not isinstance(release_result, Mapping):
++        return False
++    summary = _release_summary(release_result)
++    if summary["completed"] or summary["spawned"] or summary["retired"]:
++        return False
++    held = [item for item in release_result.get("held") or () if isinstance(item, Mapping)]
++    pending = [
++        item for item in release_result.get("pending") or () if isinstance(item, Mapping)
++    ]
++    if not held and not pending:
++        return False
++    for item in held:
++        if str(item.get("decision") or "") not in _EXTERNAL_HELD_DECISIONS:
++            return False
++    for item in pending:
++        missing = [str(value) for value in item.get("missing") or ()]
++        if not missing or any(value not in _EXTERNAL_PENDING_MISSING for value in missing):
++            return False
++    return True
++
++
+ def decide_board_stall(
+     observation: Mapping[str, Any],
+     *,
+     release_result: Mapping[str, Any] | None = None,
+     repair_already_requested: bool = False,
++    recorded_action: str = "",
+ ) -> dict[str, Any]:
+     """Choose the next stall action. Ready, admission, and hold removal are off."""
+ 
+@@ -146,7 +386,10 @@
+     if summary["completed"] or summary["spawned"] or summary["retired"]:
+         decision["action"] = "progressed"
+         return decision
+-    if repair_already_requested:
++    if release_is_external_wait(release_result) or recorded_action == "external_wait":
++        decision["action"] = "external_wait"
++        return decision
++    if repair_already_requested or recorded_action == "stall_recorded":
+         decision["action"] = "stall_recorded"
+         return decision
+     decision["action"] = "start_repair_subagent"
+@@ -262,64 +505,17 @@
+     return observe_tasks(records, operator_hold_present=operator_hold_present)
+ 
+ 
+-def _dependency_event_watermark(repo: Any) -> int | None:
+-    """Observe a cache hint through the existing physical read-only owner.
+-
+-    Unknown or unavailable observations preserve the normal idle cooldown.
+-    This value never supplies task revision, admission or custody authority.
+-    """
+-    reader = getattr(repo, "event_watermark", None)
+-    session = getattr(repo, "read_session", None)
+-    if not callable(reader) or not callable(session):
+-        return None
+-    try:
+-        with session(read_only=True):
+-            value = reader()
+-    except Exception:
+-        return None
+-    return value if type(value) is int and value >= 0 else None
+-
+-
+ class BoardStallWatchdog:
+     """One in-process supervisor loop for a blocked, stalled, or idle board."""
+ 
+     def __init__(self) -> None:
+-        self._idle_signatures: set[str] = set()
+-        self._idle_checked_at: dict[str, float] = {}
+-        self._idle_event_watermarks: dict[str, tuple[Any, int]] = {}
+-        self._repository_states: list[tuple[Any, set[str], dict[str, float],
+-            dict[str, tuple[Any, int]]]] = []
+-
+-    def _select_repository(self, repo: Any) -> None:
+-        # A shared watchdog must neither borrow another board's cooldown nor
+-        # reset that board's repair latch when returning to it. Retain identity
+-        # rather than relying on repository equality, hashability or a bare id.
+-        for state in self._repository_states:
+-            if state[0] is repo:
+-                break
+-        else:
+-            state = ((repo, self._idle_signatures, self._idle_checked_at,
+-                      self._idle_event_watermarks) if not self._repository_states
+-                     else (repo, set(), {}, {}))
+-            self._repository_states.append(state)
+-        self._idle_signatures, self._idle_checked_at, self._idle_event_watermarks = state[1:]
++        self._idle_actions: dict[str, str] = {}
+ 
+     def idle_recorded(self, signature: str) -> bool:
+-        # Recheck dependency evidence after one normal 120-second interval.
+-        # Keep the separate repair signature so an unchanged stall does not
+-        # launch another repair callback merely because its check expired.
+-        return (signature in self._idle_signatures
+-                and time.monotonic() - self._idle_checked_at.get(signature, float("-inf")) < 120.0)
+-
+-    def _observe_dependency_event(self, signature: str, repo: Any, watermark: int | None) -> None:
+-        if type(watermark) is not int or watermark < 0:
+-            return
+-        previous = self._idle_event_watermarks.get(signature)
+-        if previous is None or previous[0] is not repo or previous[1] != watermark:
+-            # Retain the notification before a possible second observation.
+-            # Invalidate only metadata freshness, never the repair latch.
+-            self._idle_event_watermarks[signature] = (repo, watermark)
+-            self._idle_checked_at.pop(signature, None)
++        return signature in self._idle_actions
++
++    def idle_action(self, signature: str) -> str:
++        return self._idle_actions.get(signature, "")
+ 
+     def tick(
+         self,
+@@ -329,82 +525,48 @@
+         spawn_repair: Callable[[Any, Mapping[str, Any]], Mapping[str, Any]]
+         | None = None,
+     ) -> dict[str, Any]:
+-        self._select_repository(repo)
+         observation = observe_tasks(
+             list_task_records(repo),
+             operator_hold_present=operator_hold_present,
+         )
+-        active_work = int(observation["active_count"]) > 0
+-        if int(observation["incomplete_count"]) == 0 or (
+-            active_work and not observation["blocked_aliases"]
+-        ):
+-            return decide_board_stall(observation)
++        closeout = None
++        if int(observation["active_count"]) == 0:
++            closeout = _closeout_for_repo(repo)
++        if int(observation["active_count"]) > 0 or int(observation["incomplete_count"]) == 0:
++            return _attach_closeout(decide_board_stall(observation), closeout)
+         signature = str(observation["signature"])
+-        repair_already_requested = signature in self._idle_signatures
+-        # Sample before resolution: a notification racing with the resolver
+-        # remains new on the next tick rather than being swallowed afterward.
+-        event_watermark = _dependency_event_watermark(repo) if not active_work else None
+-        if not active_work:
+-            self._observe_dependency_event(signature, repo, event_watermark)
+-        if not active_work and self.idle_recorded(signature):
++        if signature in self._idle_actions:
+             decision = decide_board_stall(
+                 observation,
+                 release_result={"completed": [], "spawned": []},
+-                repair_already_requested=True,
++                recorded_action=self._idle_actions[signature],
+             )
+             decision["signature"] = signature
+-            return decision
+-        if not active_work and repair_already_requested:
+-            # Reserve this metadata attempt before the resolver can fail.
+-            # Neither an exception nor an unknown observation refunds it.
+-            self._idle_checked_at[signature] = time.monotonic()
++            return _attach_closeout(decision, closeout)
+         try:
+             release_result = repo.release_dependency_satisfied_blocks()
+         except Exception as exc:
+             if lock_conflict(exc):
+                 raise
+-            if active_work:
+-                decision = decide_board_stall(observation)
+-                decision["release_failure"] = {
+-                    "action": "release_failed", "error": type(exc).__name__
+-                }
+-                decision["signature"] = signature
+-                return decision
+             decision = _fence(observation)
+             decision["action"] = "release_failed"
+             decision["error"] = type(exc).__name__
+             decision["signature"] = signature
+-            return decision
++            return _attach_closeout(decision, closeout)
+         if not isinstance(release_result, Mapping):
+             release_result = {}
+-        if active_work:
+-            # The repository resolves only eligible blocked metadata tasks. Its
+-            # claim, lease, evidence and revision fences retain authority.
+-            # Active work never starts a repair or consumes/resets its latch.
+-            decision = decide_board_stall(observation)
+-            decision["release"] = _release_summary(release_result)
+-            decision["signature"] = signature
+-            return decision
+         decision = decide_board_stall(
+             observation,
+             release_result=release_result,
+-            repair_already_requested=repair_already_requested,
++            repair_already_requested=False,
+         )
+         decision["signature"] = signature
++        if decision["action"] == "external_wait":
++            self._idle_actions[signature] = "external_wait"
++            return _attach_closeout(decision, closeout)
+         if decision["action"] != "start_repair_subagent":
+-            if decision["action"] == "stall_recorded":
+-                self._idle_checked_at[signature] = time.monotonic()
+-                if event_watermark is not None:
+-                    self._idle_event_watermarks[signature] = (repo, event_watermark)
+-            elif decision["action"] == "progressed":
+-                self._idle_signatures.discard(signature)
+-                self._idle_checked_at.pop(signature, None)
+-                self._idle_event_watermarks.pop(signature, None)
+-            return decision
+-        self._idle_signatures.add(signature)
+-        self._idle_checked_at[signature] = time.monotonic()
+-        if event_watermark is not None:
+-            self._idle_event_watermarks[signature] = (repo, event_watermark)
++            return _attach_closeout(decision, closeout)
++        self._idle_actions[signature] = "stall_recorded"
+         repair = spawn_repair or resolution_repair_subagent
+         report = repair(repo, decision["repair_spec"])
+         decision["repair_report"] = dict(report)
+@@ -413,10 +575,8 @@
+                 "repair subagent reported a forbidden board mutation"
+             )
+         if report.get("spawned") or report.get("completed"):
+-            self._idle_signatures.discard(signature)
+-            self._idle_checked_at.pop(signature, None)
+-            self._idle_event_watermarks.pop(signature, None)
+-        return decision
++            self._idle_actions.pop(signature, None)
++        return _attach_closeout(decision, closeout)
+ 
+ 
+ def hold_bytes(path: Path | None) -> bytes | None:
+@@ -470,12 +630,13 @@
+     *,
+     hold_path: Path | None,
+     status_path: Path | None,
++    recorded_action: str = "stall_recorded",
+ ) -> dict[str, Any]:
+     before = hold_bytes(hold_path)
+     report = decide_board_stall(
+         observation,
+         release_result={"completed": [], "spawned": []},
+-        repair_already_requested=True,
++        recorded_action=recorded_action,
+     )
+     report["signature"] = str(observation.get("signature") or "")
+     assert_hold_unchanged(hold_path, before)
+@@ -513,19 +674,13 @@
+         try:
+             if readonly_observe is not None:
+                 observation = readonly_observe()
+-                owner._select_repository(repo)
+                 signature = str(observation.get("signature") or "")
+-                if (int(observation.get("active_count") or 0) == 0
+-                        and owner.idle_recorded(signature)):
+-                    owner._observe_dependency_event(
+-                        signature, repo, _dependency_event_watermark(repo),
+-                    )
+-                if (int(observation.get("active_count") or 0) == 0
+-                        and owner.idle_recorded(signature)):
++                if owner.idle_recorded(signature):
+                     report = _stall_recorded(
+                         observation,
+                         hold_path=hold_path,
+                         status_path=status_path,
++                        recorded_action=owner.idle_action(signature),
+                     )
+                 else:
+                     report = run_once(

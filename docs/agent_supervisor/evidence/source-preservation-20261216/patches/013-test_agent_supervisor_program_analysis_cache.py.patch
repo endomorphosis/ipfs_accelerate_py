@@ -1,0 +1,259 @@
+--- a/test/api/test_agent_supervisor_program_analysis_cache.py
++++ b/test/api/test_agent_supervisor_program_analysis_cache.py
+@@ -964,256 +964,3 @@
+     assert hit.status is ProgramAnalysisLookupStatus.HIT
+     assert hit.receipt is not None
+     assert hit.receipt["receipt_id"] == "inventory-receipt-1"
+-
+-
+-def test_default_program_analysis_cache_syncs_new_state_ancestors(
+-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+-) -> None:
+-    import errno
+-    import os
+-
+-    state = tmp_path / "state"
+-    monkeypatch.setenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", str(state / "store"))
+-    real_fsync = os.fsync
+-
+-    def fail_after_state_creation(fd: int) -> None:
+-        if state.exists() and os.path.samestat(os.fstat(fd), tmp_path.stat()):
+-            raise OSError(errno.EIO, "state parent sync failed")
+-        real_fsync(fd)
+-
+-    with monkeypatch.context() as fault:
+-        fault.setattr(os, "fsync", fail_after_state_creation)
+-        with pytest.raises(OSError, match="state parent sync failed"):
+-            ProgramAnalysisCache()
+-
+-    assert ProgramAnalysisCache().path == state / "store" / "program-analysis"
+-
+-
+-@pytest.mark.parametrize("include_root", [True, False])
+-def test_invalidate_component_uses_completed_shared_replacement(tmp_path, include_root):
+-    root_key = _key()
+-    child_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    first = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    old = first.put(root_key, _receipt(ordinal=1))
+-    second = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    replacement = second.put(root_key, _receipt(ordinal=2))
+-    child = second.put_component(
+-        child_key, _receipt(component="ast"), upstream=(root_key,)
+-    )
+-    assert old.stored and replacement.stored and child.stored
+-    assert old.runtime_artifact is not None
+-    assert replacement.runtime_artifact is not None
+-    assert child.runtime_artifact is not None
+-    assert old.runtime_artifact.artifact_id != replacement.runtime_artifact.artifact_id
+-    before = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    assert before.lookup(root_key).is_completion_evidence
+-    assert before.lookup(child_key).is_completion_evidence
+-
+-    report = first.invalidate_component(root_key, include_root=include_root)
+-
+-    invalidated = set(report["invalidated_artifact_ids"])
+-    assert child.runtime_artifact.artifact_id in invalidated
+-    assert (replacement.runtime_artifact.artifact_id in invalidated) is include_root
+-    assert old.runtime_artifact.artifact_id not in invalidated
+-    reopened = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    assert reopened.lookup(root_key).is_completion_evidence is (not include_root)
+-    assert not reopened.lookup(child_key).is_completion_evidence
+-
+-
+-def test_invalidate_component_retains_shared_artifact_recovery(tmp_path):
+-    from ipfs_accelerate_py.agent_supervisor.runtime.runtime_cas import (
+-        DirectorySharedImmutableStore,
+-        canonical_runtime_json_bytes,
+-    )
+-
+-    shared = DirectorySharedImmutableStore(tmp_path / "shared")
+-    store = tmp_path / "cache"
+-    reader = ProgramAnalysisCache(store, shared_store=shared, clock=lambda: 1000.0)
+-    writer = ProgramAnalysisCache(store, shared_store=shared, clock=lambda: 1000.0)
+-    root_key = _key()
+-    child_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    root = writer.put(root_key, _receipt())
+-    child = writer.put_component(child_key, _receipt(component="ast"), upstream=(root_key,))
+-    assert root.stored and child.stored
+-    assert root.runtime_artifact is not None
+-    assert child.runtime_artifact is not None
+-    shared.put(
+-        root.runtime_artifact.artifact_id,
+-        canonical_runtime_json_bytes(root.runtime_artifact.to_dict()) + b"\n",
+-    )
+-    writer.runtime_cas._object_path(root.runtime_artifact.artifact_id).unlink()
+-
+-    report = reader.invalidate_component(root_key)
+-
+-    assert root.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    assert child.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    reopened = ProgramAnalysisCache(store, shared_store=shared, clock=lambda: 1000.0)
+-    assert not reopened.lookup(root_key).is_completion_evidence
+-    assert not reopened.lookup(child_key).is_completion_evidence
+-
+-
+-def test_invalidate_component_keeps_bound_hint_when_receipt_is_missing(tmp_path):
+-    root_key = _key()
+-    child_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    cache = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    root = cache.put(root_key, _receipt())
+-    child = cache.put_component(child_key, _receipt(component="ast"), upstream=(root_key,))
+-    assert root.stored and child.stored
+-    assert root.runtime_artifact is not None
+-    assert child.runtime_artifact is not None
+-    cache.analysis_cache.entry_path(root_key.to_analysis_cache_key()).unlink()
+-
+-    report = cache.invalidate_component(root_key)
+-
+-    assert root.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    assert child.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    reopened = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    assert not reopened.lookup(root_key).is_completion_evidence
+-    assert not reopened.lookup(child_key).is_completion_evidence
+-
+-
+-def test_invalidate_component_does_not_follow_foreign_local_hint(tmp_path):
+-    root_key = _key()
+-    unrelated_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    cache = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    root = cache.put(root_key, _receipt())
+-    unrelated = cache.put(unrelated_key, _receipt(component="ast"))
+-    assert root.stored and unrelated.stored
+-    assert unrelated.runtime_artifact is not None
+-    cache.analysis_cache.entry_path(root_key.to_analysis_cache_key()).unlink()
+-    cache._component_index[root_key.key_id] = unrelated.runtime_artifact.artifact_id
+-
+-    report = cache.invalidate_component(root_key)
+-
+-    assert not report["invalidated_artifact_ids"]
+-    reopened = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    assert reopened.lookup(unrelated_key).is_completion_evidence
+-
+-
+-def test_invalidate_component_uses_expired_current_shared_replacement(tmp_path):
+-    now = [5000.0]
+-    root_key = _key()
+-    child_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    first = ProgramAnalysisCache(tmp_path, clock=lambda: now[0])
+-    old = first.put(root_key, _receipt(ordinal=1), ttl_seconds=None)
+-    second = ProgramAnalysisCache(tmp_path, clock=lambda: now[0])
+-    replacement = second.put(root_key, _receipt(ordinal=2), ttl_seconds=2)
+-    child = second.put_component(
+-        child_key, _receipt(component="ast"), upstream=(root_key,), ttl_seconds=20
+-    )
+-    assert old.stored and replacement.stored and child.stored
+-    assert old.runtime_artifact is not None
+-    assert replacement.runtime_artifact is not None
+-    assert child.runtime_artifact is not None
+-    assert old.runtime_artifact.artifact_id != replacement.runtime_artifact.artifact_id
+-    now[0] += 3
+-
+-    # No intervening lookup: expiry must not prune the current compact receipt.
+-    report = first.invalidate_component(root_key)
+-
+-    assert replacement.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    assert child.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    assert old.runtime_artifact.artifact_id not in report["invalidated_artifact_ids"]
+-    reopened = ProgramAnalysisCache(tmp_path, clock=lambda: now[0])
+-    assert not reopened.lookup(root_key).is_completion_evidence
+-    assert not reopened.lookup(child_key).is_completion_evidence
+-
+-
+-@pytest.mark.parametrize("expired", [False, True])
+-@pytest.mark.parametrize("warm_reader", [False, True])
+-def test_invalidate_component_recovers_current_shared_root_before_stale_hint(
+-    tmp_path, expired, warm_reader
+-):
+-    from ipfs_accelerate_py.agent_supervisor.runtime.runtime_cas import (
+-        DirectorySharedImmutableStore,
+-        canonical_runtime_json_bytes,
+-    )
+-
+-    now = [5000.0]
+-    shared = DirectorySharedImmutableStore(tmp_path / "shared")
+-    store = tmp_path / "cache"
+-    root_key = _key()
+-    child_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    first = ProgramAnalysisCache(store, shared_store=shared, clock=lambda: now[0])
+-    old = first.put(root_key, _receipt(ordinal=1))
+-    second = ProgramAnalysisCache(store, shared_store=shared, clock=lambda: now[0])
+-    replacement = second.put(root_key, _receipt(ordinal=2), ttl_seconds=2 if expired else 20)
+-    child = second.put_component(
+-        child_key, _receipt(component="ast"), upstream=(root_key,), ttl_seconds=20
+-    )
+-    assert old.stored and replacement.stored and child.stored
+-    assert old.runtime_artifact is not None
+-    assert replacement.runtime_artifact is not None
+-    assert child.runtime_artifact is not None
+-    assert old.runtime_artifact.artifact_id != replacement.runtime_artifact.artifact_id
+-    shared.put(
+-        replacement.runtime_artifact.artifact_id,
+-        canonical_runtime_json_bytes(replacement.runtime_artifact.to_dict()) + b"\n",
+-    )
+-    if warm_reader:
+-        assert first.lookup(root_key).is_completion_evidence
+-    second.runtime_cas._object_path(replacement.runtime_artifact.artifact_id).unlink()
+-    if expired:
+-        now[0] += 3
+-
+-    report = first.invalidate_component(root_key)
+-
+-    assert replacement.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    assert child.runtime_artifact.artifact_id in report["invalidated_artifact_ids"]
+-    assert old.runtime_artifact.artifact_id not in report["invalidated_artifact_ids"]
+-    reopened = ProgramAnalysisCache(store, shared_store=shared, clock=lambda: now[0])
+-    assert not reopened.lookup(root_key).is_completion_evidence
+-    assert not reopened.lookup(child_key).is_completion_evidence
+-
+-
+-@pytest.mark.parametrize("prior_state", ["absent", "retained", "removed"])
+-def test_invalidate_component_reloads_index_after_root_receipt_eviction(tmp_path, prior_state):
+-    root_key = _key()
+-    child_key = _key(component_kind=ProgramAnalysisComponentKind.AST)
+-    first = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    if prior_state != "absent":
+-        old = first.put(root_key, _receipt(ordinal=1))
+-        assert old.stored and old.runtime_artifact is not None
+-
+-    writer = ProgramAnalysisCache(tmp_path, max_entries=1, clock=lambda: 1000.0)
+-    current = writer.put(root_key, _receipt(ordinal=2))
+-    child = writer.put_component(child_key, _receipt(component="ast"), upstream=(root_key,))
+-    assert current.stored and current.runtime_artifact is not None
+-    assert child.stored and child.runtime_artifact is not None
+-    assert not writer.entry_path(root_key).exists()
+-    if prior_state == "removed":
+-        writer.runtime_cas._object_path(old.runtime_artifact.artifact_id).unlink()
+-    assert writer.lookup(child_key).is_completion_evidence
+-
+-    report = first.invalidate_component(root_key)
+-    invalidated = report["invalidated_artifact_ids"]
+-    assert current.runtime_artifact.artifact_id in invalidated
+-    assert child.runtime_artifact.artifact_id in invalidated
+-    if prior_state != "absent":
+-        assert old.runtime_artifact.artifact_id not in invalidated
+-    reopened = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    assert not reopened.lookup(child_key).is_completion_evidence
+-
+-
+-def test_invalidate_component_missing_current_host_does_not_target_previous(tmp_path):
+-    key = _key()
+-    reader = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    prior = reader.put(key, _receipt(ordinal=1))
+-    writer = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    replacement = writer.put(key, _receipt(ordinal=2))
+-    assert prior.stored and prior.runtime_artifact is not None
+-    assert replacement.stored and replacement.runtime_artifact is not None
+-    current_id = replacement.runtime_artifact.artifact_id
+-    assert current_id != prior.runtime_artifact.artifact_id
+-    writer.runtime_cas._object_path(current_id).unlink()
+-
+-    result = reader.invalidate_component(key)
+-    assert not result["invalidated_artifact_ids"]
+-    assert reader.runtime_cas.lookup(prior.runtime_artifact.artifact_id).hit
+-
+-
+-def test_invalidate_component_ignores_malformed_index_hint(tmp_path):
+-    key = _key()
+-    reader = ProgramAnalysisCache(tmp_path, clock=lambda: 1000.0)
+-    reader._component_index[key.key_id] = "invalid-id"
+-    assert not reader.invalidate_component(key)["invalidated_artifact_ids"]

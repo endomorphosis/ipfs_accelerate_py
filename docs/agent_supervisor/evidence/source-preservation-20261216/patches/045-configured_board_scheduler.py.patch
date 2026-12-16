@@ -1,0 +1,20 @@
+--- a/ipfs_accelerate_py/agent_supervisor/runtime/configured_board_scheduler.py
++++ b/ipfs_accelerate_py/agent_supervisor/runtime/configured_board_scheduler.py
+@@ -259,7 +259,7 @@
+ ORDERED_PRIMARY_PROVIDER_ID = "grok_cli"
+ ORDERED_PRIMARY_MODEL_ID = "grok-4.7"
+ ORDERED_FALLBACK_PROVIDER_ID = "codex"
+-ORDERED_FALLBACK_MODEL_ID = "gpt-6.1-sol"
++ORDERED_FALLBACK_MODEL_ID = "gpt-6.1-terra"
+ ORDERED_FALLBACK_TRIGGER = "primary_quota_exhausted"
+ ORDERED_FALLBACK_TRIGGERS = frozenset(
+     {
+@@ -2232,7 +2232,7 @@
+             )
+         if fallback_model_id != ORDERED_FALLBACK_MODEL_ID:
+             raise ConfiguredBoardError(
+-                "provider.fallback_model_id must be 'gpt-6.1-sol' for "
++                "provider.fallback_model_id must be 'gpt-6.1-terra' for "
+                 "the ordered provider contract"
+             )
+         if fallback_trigger not in ORDERED_FALLBACK_TRIGGERS:

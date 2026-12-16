@@ -1,0 +1,708 @@
+{
+  "baseline": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+  "candidate_json_parse_checks": 14,
+  "candidate_patch_roundtrips": 64,
+  "candidate_python_ast_parse_checks": 48,
+  "capture_base_already_ancestor_of_main": true,
+  "capture_commit": "866722dc817266800d7f0c932f79aef9b0f64461",
+  "credential_like_matches": 0,
+  "credential_pattern_scan_scope": "Public patches and candidate capture; includes Mailgun-shaped key patterns.",
+  "github_push_protection": "Initial unpublished attempt rejected; historical raw XML/evidence paths removed and source-only patch roundtrips rechecked. No bypass used.",
+  "historical_patch_roundtrips": 3,
+  "historical_raw_evidence_excluded": 92,
+  "largest_new_capture_blob_bytes": 3511440,
+  "new_capture_blobs_scanned": [
+    {
+      "blob": "788a6ffcf4a380a156fae344b8df25f72c611b05",
+      "bytes": 7400,
+      "path": "benchmarks/agent_supervisor/container_coding/test_baseline_session_overlap.py"
+    },
+    {
+      "blob": "dc4471fc4821703ef3f63f5bf21f43c5abefa9bb",
+      "bytes": 16775,
+      "path": "benchmarks/agent_supervisor/container_coding/test_benchmark_native_session_accounting.py"
+    },
+    {
+      "blob": "b79d0cb62656eedeef102fca1fcdd48bccd22fae",
+      "bytes": 15422,
+      "path": "benchmarks/agent_supervisor/container_coding/test_terminal_provider_receipt_collection.py"
+    },
+    {
+      "blob": "afee259b96af2fe14acdcff68e56396eccbb2b9c",
+      "bytes": 14878,
+      "path": "benchmarks/agent_supervisor/container_coding/test_terminal_token_working_set_policy.py"
+    },
+    {
+      "blob": "1e98f5bbaa43e0eaa84a1f949d7947064e3820ce",
+      "bytes": 5873,
+      "path": "benchmarks/agent_supervisor/container_coding/test_terminal_usage_coverage.py"
+    },
+    {
+      "blob": "a9a09bb5296114e286aa82fb8b4d2707afe57699",
+      "bytes": 15755,
+      "path": "benchmarks/agent_supervisor/repository_read_set.py"
+    },
+    {
+      "blob": "4f44161f8ea1d61e1e5bcebf9f95466d3398f87e",
+      "bytes": 14484,
+      "path": "benchmarks/agent_supervisor/repository_read_set_inspect.py"
+    },
+    {
+      "blob": "9d686d25fe9c86c731b6a93e17d52db7ae4c0d84",
+      "bytes": 15470,
+      "path": "benchmarks/agent_supervisor/repository_read_set_series.py"
+    },
+    {
+      "blob": "985cc3d3c543b512731b87bb7b7c567034714ed8",
+      "bytes": 1386,
+      "path": "config/legal_ir_autoencoder_fleet_monitor.json"
+    },
+    {
+      "blob": "5b92a1d149882db1c85194f0ab02760772eeab71",
+      "bytes": 3938,
+      "path": "deploy/systemd/legal-ir-autoencoder-v1-lane-1.service"
+    },
+    {
+      "blob": "fba2166121023b50dc89ae6265e5ea4c627a5a74",
+      "bytes": 3938,
+      "path": "deploy/systemd/legal-ir-autoencoder-v1-lane-2.service"
+    },
+    {
+      "blob": "7f738b8f70ceb393426f9a17304289fa9cefdd52",
+      "bytes": 3938,
+      "path": "deploy/systemd/legal-ir-autoencoder-v1-lane-3.service"
+    },
+    {
+      "blob": "bf5c3075d8f00990aca2842a5f8f4a217546a1f1",
+      "bytes": 286,
+      "path": "deploy/systemd/legal-ir-autoencoder-v1-workers.target"
+    },
+    {
+      "blob": "68f19ea25c082100057e06b1a64312becb603271",
+      "bytes": 3917,
+      "path": "deploy/systemd/legal-ir-autoencoder-v1.service"
+    },
+    {
+      "blob": "03af030e874bcb53fe9a098bc565b53b1f080702",
+      "bytes": 850,
+      "path": "deploy/systemd/legal-ir-validation-input-recovery.service"
+    },
+    {
+      "blob": "95714873805209f8c78e6cf3b4f5a77d46f35012",
+      "bytes": 263,
+      "path": "deploy/systemd/legal-ir-validation-input-recovery.timer"
+    },
+    {
+      "blob": "9587ecff366bdb34686d12d9cbe3f987b7c8d0dc",
+      "bytes": 2170,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/README.md"
+    },
+    {
+      "blob": "745b5fdfa89e11a6f765bb5f621fad84712b829d",
+      "bytes": 28488,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/sources/ipfs_accelerate_py/agent_supervisor/runtime/repository_world_invocation_replay.py.snapshot.txt"
+    },
+    {
+      "blob": "811584c288c39c59f3cfcf4b2daf4e11ad9d0a7d",
+      "bytes": 32360,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/sources/ipfs_accelerate_py/agent_supervisor/runtime/repository_world_packet.py.snapshot.txt"
+    },
+    {
+      "blob": "6901cfc8f93187754cf5055d4f0dddd440179466",
+      "bytes": 131313,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/sources/ipfs_accelerate_py/agent_supervisor/runtime/router_implementation_runner.py.snapshot.txt"
+    },
+    {
+      "blob": "fb96e039fe9b214db97a225276160385bd66525e",
+      "bytes": 28886,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/sources/test/api/test_repository_world_dispatch.py.snapshot.txt"
+    },
+    {
+      "blob": "d5cd15c98e8ac73d0164da48d106dbc6d5f2d456",
+      "bytes": 28465,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/sources/test/api/test_repository_world_invocation_replay.py.snapshot.txt"
+    },
+    {
+      "blob": "ab947351bc4a8ae3fbaeb79167491f06939ada37",
+      "bytes": 24779,
+      "path": "docs/agent_supervisor/evidence/world-prompt-compaction-20261016/sources/test/api/test_repository_world_packet.py.snapshot.txt"
+    },
+    {
+      "blob": "c530e7dcaa4cc5b3adf80e638f82846948ce2242",
+      "bytes": 17894,
+      "path": "docs/agent_supervisor/legal_ir_parallel_operations.md"
+    },
+    {
+      "blob": "e2a4f34a2a26a53311fa6007f6e990655f690543",
+      "bytes": 41699,
+      "path": "docs/architecture/agent_supervisor/EXECUTION_AND_RECOVERY.md"
+    },
+    {
+      "blob": "267901ddaf340281d91112dcaf58d7535f1b2f94",
+      "bytes": 19845,
+      "path": "docs/architecture/autonomous_prerequisite_recovery.md"
+    },
+    {
+      "blob": "0a0c8c432439c4336f656d99cebc8fcd65da10d8",
+      "bytes": 112100,
+      "path": "ipfs_accelerate_py/agent_supervisor/analysis/program_analysis_cache.py"
+    },
+    {
+      "blob": "67af9bca42990af24d1997439d09d681809d43ec",
+      "bytes": 388005,
+      "path": "ipfs_accelerate_py/agent_supervisor/objectives/backlog_refinery.py"
+    },
+    {
+      "blob": "206a4a32fde7f375c6e79d4e9cceed910f25edf1",
+      "bytes": 215634,
+      "path": "ipfs_accelerate_py/agent_supervisor/objectives/goal_completion.py"
+    },
+    {
+      "blob": "eea0c69e085bb52ed58eeb9f8252de2f08304602",
+      "bytes": 242068,
+      "path": "ipfs_accelerate_py/agent_supervisor/prompt/prompt_workflow.py"
+    },
+    {
+      "blob": "6e8ca37ffb1153df59cb6f94b89163e57c8160ae",
+      "bytes": 47971,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/board_service_fleet_monitor.py"
+    },
+    {
+      "blob": "85f1b863ca463f008007e4126be5fe5cbbc588da",
+      "bytes": 82453,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/board_service_monitor.py"
+    },
+    {
+      "blob": "142b85860b5c90d9c993a685369e8eff89f1d28a",
+      "bytes": 144951,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/fleet_repair.py"
+    },
+    {
+      "blob": "1bdcc31a9b36541cf275c7c3ba198932e568d469",
+      "bytes": 46019,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/gate_recovery.py"
+    },
+    {
+      "blob": "145ef37e2102b0bc36c249d71c6f7f14c04df83b",
+      "bytes": 162702,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/lane_resume.py"
+    },
+    {
+      "blob": "bccf377abf94257b18b652dbee58a6b28580c1c9",
+      "bytes": 71063,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/native_executor_health.py"
+    },
+    {
+      "blob": "e87a7df8bf0aadfbfdf4650db3422f2daf93e0bd",
+      "bytes": 78676,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/original_embedded_observation_owner.py"
+    },
+    {
+      "blob": "3978444b16476c167b9db6096afb4a7340c3bb98",
+      "bytes": 27280,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/recovery_diagnostics.py"
+    },
+    {
+      "blob": "44f3a92948bb920af59404643207af8b6f3d656c",
+      "bytes": 421216,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/repair_candidate_owners.py"
+    },
+    {
+      "blob": "17b719fd38c615d7d39292e1af00fa0e70e4923a",
+      "bytes": 104017,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/repair_candidate_runtime.py"
+    },
+    {
+      "blob": "7af5c2009d8b07d5e8860d60fdcee1db7ffbccfb",
+      "bytes": 156809,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/repair_validation_worker.py"
+    },
+    {
+      "blob": "b920166646a6aefe023cfee5ad8a47157ab1da85",
+      "bytes": 375309,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/scientific_executor.py"
+    },
+    {
+      "blob": "abfa5cceb3100d972a41971a6196eefae6fd3798",
+      "bytes": 169605,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/supervisor_recovery.py"
+    },
+    {
+      "blob": "7c5157730f8a0c2c14dc50d2ec2befdabbd40ed7",
+      "bytes": 148853,
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/supervisor_watchdog.py"
+    },
+    {
+      "blob": "41a0a64b8ef66e3233fb682e76d14bedf19ae1ff",
+      "bytes": 47650,
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/README.md"
+    },
+    {
+      "blob": "85d7c0cc6f82da152f2a384e859884a2f42b97d6",
+      "bytes": 105397,
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/runtime_cas.py"
+    },
+    {
+      "blob": "06f7faf008473521351a55ebfb09956091a8779e",
+      "bytes": 28154,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/board_stall_watchdog.py"
+    },
+    {
+      "blob": "1e45d4a153f3ab5ce6fb52b68aaf065de77d92ae",
+      "bytes": 6565,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/byte_target_eligibility_probe.py"
+    },
+    {
+      "blob": "670e29fd104909c0290265a53e838e9e32fa30d3",
+      "bytes": 7670,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/codec_intact_probe.py"
+    },
+    {
+      "blob": "99f5c527feaa59a89377e270d3fa09541d9292a6",
+      "bytes": 23334,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/consequence_audit_probe.py"
+    },
+    {
+      "blob": "e2a937ccbc5927e7dfd68e9f838d533503d82967",
+      "bytes": 14184,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/context_budget_audit_probe.py"
+    },
+    {
+      "blob": "ef487bb19b6d2acd22286afcff248509e5c466e1",
+      "bytes": 217692,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/database_task_source.py"
+    },
+    {
+      "blob": "20bc38d2e668ded2ce1624e605e5e53965646511",
+      "bytes": 17853,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/definition_correspondence_probe.py"
+    },
+    {
+      "blob": "c3c900e6a09eda4519d805db330a2f3fc8eed95b",
+      "bytes": 244741,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/dependency_block_resolution.py"
+    },
+    {
+      "blob": "66f2e899f3c890296f2022317a70dc39e2ad0695",
+      "bytes": 10696,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/dependency_closure_probe.py"
+    },
+    {
+      "blob": "5eb98f67205edd46345b5da175bfc0a2f8cc7242",
+      "bytes": 9272,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/family_lowering_probe.py"
+    },
+    {
+      "blob": "093af1dba3222d797cb42f02d1c96ac19dce5dd2",
+      "bytes": 5518,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/family_route_probe.py"
+    },
+    {
+      "blob": "0fed1a0538047a90ff4fe064eecdd6cde6e9bc26",
+      "bytes": 8358,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/graph_roundtrip_probe.py"
+    },
+    {
+      "blob": "a91d9e0da31f9b9f1d9d0060136f30e061aef3db",
+      "bytes": 22805,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/incremental_lake_agreement_probe.py"
+    },
+    {
+      "blob": "1ae9d6074a1161ea6f07bea99d544d9e13f1a89e",
+      "bytes": 458447,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/intent_repository.py"
+    },
+    {
+      "blob": "13257b4c630aabb5b2952d9e28aec601f8e3c1db",
+      "bytes": 11964,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/invalidation_keys_probe.py"
+    },
+    {
+      "blob": "e7729b4b50a9242c99e43fda973ba34757e9b7f4",
+      "bytes": 16530,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/label_mask_audit_probe.py"
+    },
+    {
+      "blob": "fb135ebf0bc68061ea2e52705ebf25d02ced2680",
+      "bytes": 13361,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/lookup_partition_probe.py"
+    },
+    {
+      "blob": "960e04a6d59c0caf7dee1d549685ed10fba31584",
+      "bytes": 28246,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/meaning_material_probe.py"
+    },
+    {
+      "blob": "86007691660b2beb0aaa4cb9791a0f630e7f106d",
+      "bytes": 4830,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/modality_causal_comparison_probe.py"
+    },
+    {
+      "blob": "da0c16e3d42b97707a64d10d473cdead710ebbcf",
+      "bytes": 22520,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/occurrence_visibility_audit_probe.py"
+    },
+    {
+      "blob": "60a4efb975ba025f97fd2c7d729a9f2dc2678dad",
+      "bytes": 7120,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/population_coverage_audit_probe.py"
+    },
+    {
+      "blob": "2ec7629e3fd0493108e1291766c9f00c59d95ace",
+      "bytes": 40458,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/quack_owner_command.py"
+    },
+    {
+      "blob": "cbf02c37a4bfd36543aae4560998c51adbd45827",
+      "bytes": 6975,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/release_coordinator_probe.py"
+    },
+    {
+      "blob": "affdbb408cc7f40ecbeefd1c6c97bc9445f10cae",
+      "bytes": 6369,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/scoped_graph_probe.py"
+    },
+    {
+      "blob": "e8642791e2ef8635ac0aef57f535be3f14a764d1",
+      "bytes": 8790,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/shared_lake_build_probe.py"
+    },
+    {
+      "blob": "d485afbbc288439f162f1fb1a475bcf69459e53b",
+      "bytes": 11895,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/shared_module_probe.py"
+    },
+    {
+      "blob": "52255792900273cae23686c5bf133b39cd0a7812",
+      "bytes": 7696,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/snapshot_custody_probe.py"
+    },
+    {
+      "blob": "60b47b6a49b780e3bde6ae5e28bc899b6c4fb025",
+      "bytes": 7504,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/storage_concurrency_audit_probe.py"
+    },
+    {
+      "blob": "ef7a889950574acad3a385dcf911e11c4f4c4021",
+      "bytes": 6931,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/teacher_identity_audit_probe.py"
+    },
+    {
+      "blob": "7b39840417d9dd3a1effbdab913605d59cd8ef27",
+      "bytes": 4577,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/typed_decoder_probe.py"
+    },
+    {
+      "blob": "47f51fda7eb4584bd7f906659fa1160fca1f049b",
+      "bytes": 2467,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/unreviewed_representation_probe.py"
+    },
+    {
+      "blob": "66d0600fe5f1fe521aea3dfef5ac639778bed81d",
+      "bytes": 14584,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/v2_owner_envelope_probe.py"
+    },
+    {
+      "blob": "829f57f6c69b5fdd3ce9703d1166e548c6c4e136",
+      "bytes": 2425,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/width_comparison_cell_probe.py"
+    },
+    {
+      "blob": "5002f410b63186e8947b325227ef676e6918a805",
+      "bytes": 6810,
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/width_control_specification_probe.py"
+    },
+    {
+      "blob": "358ba63570b06d191a62005db0b0f00afecaebff",
+      "bytes": 49532,
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/engine.py"
+    },
+    {
+      "blob": "22652bf73e16cbe37b8849dfc0cd298a271d7426",
+      "bytes": 3511440,
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py"
+    },
+    {
+      "blob": "2f79295cecbfcc2c5cd1c44285adedcaa59d6c40",
+      "bytes": 84374,
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon_runner.py"
+    },
+    {
+      "blob": "e0447bebf2f7c9dc56db4fe3b7d1e13ff6be8062",
+      "bytes": 1083858,
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py"
+    },
+    {
+      "blob": "8931c76436f4c2cb4779c02641c145e3debd7414",
+      "bytes": 28607,
+      "path": "ipfs_accelerate_py/cli_integrations/openai_codex_cli_integration.py"
+    },
+    {
+      "blob": "19b6628e9aef39a255cb836b537f9f2c928b11a7",
+      "bytes": 174380,
+      "path": "scripts/ops/agent_supervisor/install_fleet_watchdog.py"
+    },
+    {
+      "blob": "fdf7e3e0fda18d0860b490b7b1f038cf899f2db6",
+      "bytes": 7044,
+      "path": "test/api/conftest.py"
+    },
+    {
+      "blob": "cb5582e45ac575456a38ec6664be4a04ff73b0d9",
+      "bytes": 238971,
+      "path": "test/api/test_agent_supervisor_database_implementation_daemon.py"
+    },
+    {
+      "blob": "934c38d601ed94a8353d237be1c1737aa4da914a",
+      "bytes": 384749,
+      "path": "test/api/test_agent_supervisor_dependency_block_release.py"
+    },
+    {
+      "blob": "b46c76d563dbcb0aa2b68798f6a8662350719999",
+      "bytes": 217844,
+      "path": "test/api/test_agent_supervisor_fleet_repair.py"
+    },
+    {
+      "blob": "1beadca4da55ee532c3c8e017180b8a8aa706c3d",
+      "bytes": 137747,
+      "path": "test/api/test_agent_supervisor_fleet_watchdog.py"
+    },
+    {
+      "blob": "9bad41d5f77f3df15973f3ffa3817e5b70affc5a",
+      "bytes": 38621,
+      "path": "test/api/test_agent_supervisor_gate_recovery.py"
+    },
+    {
+      "blob": "166f90c1c459b87b121373c8030580bb370dc341",
+      "bytes": 151896,
+      "path": "test/api/test_agent_supervisor_gate_recovery_evidence_refresh.py"
+    },
+    {
+      "blob": "aad9a6e9e0e298b4f8536748723b8c472712924e",
+      "bytes": 12078,
+      "path": "test/api/test_agent_supervisor_idle_ready_watchdog.py"
+    },
+    {
+      "blob": "2a5276c2b6333c169eefa3dd71493431aea6211e",
+      "bytes": 74515,
+      "path": "test/api/test_agent_supervisor_implementation_daemon_runner.py"
+    },
+    {
+      "blob": "86bb3bbd49a4e48470fa06230e9c94b88a54565f",
+      "bytes": 835,
+      "path": "test/api/test_agent_supervisor_implementation_mode_cli.py"
+    },
+    {
+      "blob": "a2daa24d090073bd4e40fea03fb724f770c775f6",
+      "bytes": 6790,
+      "path": "test/api/test_agent_supervisor_merge_train_receipt_binding.py"
+    },
+    {
+      "blob": "ebaa363d122bafe70c02f3cf0a8b198fd7fd2c64",
+      "bytes": 78678,
+      "path": "test/api/test_agent_supervisor_native_executor_health.py"
+    },
+    {
+      "blob": "bf81cfcbdb45fb0993001707e7363fc77f33bffa",
+      "bytes": 9836,
+      "path": "test/api/test_agent_supervisor_objective_refill_timeout.py"
+    },
+    {
+      "blob": "ed767c7f628b988630f07ee2086f938959a8ad35",
+      "bytes": 336834,
+      "path": "test/api/test_agent_supervisor_productive_owner_v3.py"
+    },
+    {
+      "blob": "af48e77b99a9ad9cb741e2bbf58db7a3f639285f",
+      "bytes": 35421,
+      "path": "test/api/test_agent_supervisor_program_analysis_cache.py"
+    },
+    {
+      "blob": "83ba89c270790700d7262e707ef6eac1f3fed466",
+      "bytes": 8650,
+      "path": "test/api/test_agent_supervisor_provider_task_contract.py"
+    },
+    {
+      "blob": "a90b5940b7305216483357b05904defa4c431006",
+      "bytes": 71870,
+      "path": "test/api/test_agent_supervisor_quack_owner_commands.py"
+    },
+    {
+      "blob": "b1f505fd83611c13588ea1bbd69c0799e428204e",
+      "bytes": 9124,
+      "path": "test/api/test_agent_supervisor_released_pool_merge_cleanup.py"
+    },
+    {
+      "blob": "6d1f299979a259488450c1852c3777a46b514768",
+      "bytes": 5426,
+      "path": "test/api/test_agent_supervisor_reload_critical_dependencies.py"
+    },
+    {
+      "blob": "c2e17e5c0f1bd0ae861a1f596c2d33c51e332131",
+      "bytes": 36132,
+      "path": "test/api/test_agent_supervisor_repair_candidate_runtime.py"
+    },
+    {
+      "blob": "4ad71f75ad65fa51302ccf971ef3c011260819ff",
+      "bytes": 146209,
+      "path": "test/api/test_agent_supervisor_repair_typed_scientific_git_binding.py"
+    },
+    {
+      "blob": "38ac76827a49c68c8cfc742b6715e84eb7f9c7ee",
+      "bytes": 9292,
+      "path": "test/api/test_agent_supervisor_required_validation_executables.py"
+    },
+    {
+      "blob": "ce71687ba20b2bda77411982e08f1ecdc7d1927c",
+      "bytes": 10929,
+      "path": "test/api/test_agent_supervisor_required_validation_file_pins.py"
+    },
+    {
+      "blob": "d37447d6d6dd5b8db11a9d7cdd689db5710413e1",
+      "bytes": 7281,
+      "path": "test/api/test_agent_supervisor_retained_protected_clearance.py"
+    },
+    {
+      "blob": "40fdf1a32f22bcc97598666bb29b74647d33bec5",
+      "bytes": 28476,
+      "path": "test/api/test_agent_supervisor_runtime_cas.py"
+    },
+    {
+      "blob": "11715aaf8aaaa8333a39002959b0120b817888da",
+      "bytes": 138478,
+      "path": "test/api/test_agent_supervisor_scientific_executor.py"
+    },
+    {
+      "blob": "d0b46231f4a2dc571abb5024d05d5148444251ad",
+      "bytes": 29618,
+      "path": "test/api/test_agent_supervisor_scientific_template_policy_transition.py"
+    },
+    {
+      "blob": "7a6c34c69cd0733257695386c95cb557119c2f8b",
+      "bytes": 5224,
+      "path": "test/api/test_agent_supervisor_setup_literal_preflight.py"
+    },
+    {
+      "blob": "b1318c084656ab82e4397ee6cb65a044fbfb0fe0",
+      "bytes": 12988,
+      "path": "test/api/test_agent_supervisor_supervisor_activity.py"
+    },
+    {
+      "blob": "f1a87137cd0b6da791d91fc7627aa8773d42a43e",
+      "bytes": 1208276,
+      "path": "test/api/test_agent_supervisor_todo_daemon_port.py"
+    },
+    {
+      "blob": "d2dd29f308d76413530696395d97682458459418",
+      "bytes": 24880,
+      "path": "test/api/test_autonomous_prerequisite_recovery.py"
+    },
+    {
+      "blob": "c769e98c232f1a113ebe485c42d21fd6f6c2e3ef",
+      "bytes": 86062,
+      "path": "test/api/test_board_service_fleet_monitor.py"
+    },
+    {
+      "blob": "9ad1217f4789a2ebe50aeebccd23c417bcd13758",
+      "bytes": 15042,
+      "path": "test/api/test_board_stall_watchdog.py"
+    },
+    {
+      "blob": "96fcfb4a08d8fcab8c67dbe5a57d56b53089d46b",
+      "bytes": 16062,
+      "path": "test/api/test_codex_lifecycle_harbor.py"
+    },
+    {
+      "blob": "b8583b3ee10888d13927b761cf998a6450f15a27",
+      "bytes": 33896,
+      "path": "test/api/test_codex_thread_handoff.py"
+    },
+    {
+      "blob": "1bd526fc1a4c45ce11ccd6bbfc739fb3bd2e20ef",
+      "bytes": 5826,
+      "path": "test/api/test_duckdb_file_lock_exception_safety.py"
+    },
+    {
+      "blob": "25f7cde6081d2c2b00058c36837c0c283a5e448b",
+      "bytes": 12149,
+      "path": "test/api/test_implementation_supervisor_provisional_store_absence.py"
+    },
+    {
+      "blob": "bf26dd430c7268ec132e397d39eca1a96f514c64",
+      "bytes": 24841,
+      "path": "test/api/test_legal_ir_validation_input_recovery.py"
+    },
+    {
+      "blob": "56faa2e9c35f6ea9bb51157a486b2ec2ebfc5165",
+      "bytes": 12332,
+      "path": "test/api/test_live_refill_frontier_normal.py"
+    },
+    {
+      "blob": "4dc0a5de220a5ca0371aa130a6d9ea236cbc7352",
+      "bytes": 6229,
+      "path": "test/api/test_native_opaque_candidate_collection.py"
+    },
+    {
+      "blob": "f855f2699262ad20bf362fa46b76144bd20b74e6",
+      "bytes": 2638,
+      "path": "test/api/test_provisional_goal_closeout.py"
+    },
+    {
+      "blob": "ee50e8599b5c4856065ec9fb231c44522ac2b1c1",
+      "bytes": 14597,
+      "path": "test/api/test_repository_read_set_cli.py"
+    },
+    {
+      "blob": "0d436c1a53fdf67c837b99b74917cc2bf5cb44aa",
+      "bytes": 10224,
+      "path": "test/api/test_repository_read_set_inspect_cli.py"
+    },
+    {
+      "blob": "f28ff10fe2ffb91380b0938ab642944d1282e577",
+      "bytes": 21281,
+      "path": "test/api/test_repository_read_set_series_cli.py"
+    },
+    {
+      "blob": "ae0bc051b3396fae9e383d9ebd82d9900c5a7ba5",
+      "bytes": 8790,
+      "path": "test/api/test_repository_source_line_stdio.py"
+    },
+    {
+      "blob": "1007950bad6699d144cec0dc2d8720b6253ad303",
+      "bytes": 11006,
+      "path": "test/api/test_repository_source_working_set_adoption.py"
+    },
+    {
+      "blob": "cb977782cb040997bfcea42cda96637902a0c201",
+      "bytes": 11134,
+      "path": "test/api/test_semantic_working_set_token_audit.py"
+    },
+    {
+      "blob": "b91ae04f8163222eea62b549f3e8a16c44b6d674",
+      "bytes": 13712,
+      "path": "test/api/test_semantic_working_set_token_dispatch.py"
+    },
+    {
+      "blob": "3816042d4bd0570811333f5670afe355cf8ce145",
+      "bytes": 39166,
+      "path": "test/api/test_supervisor_staged_file_patching.py"
+    },
+    {
+      "blob": "d08955bf3bd72e31a56cc87b386ca8923dff6a1a",
+      "bytes": 10603,
+      "path": "test/api/test_terminal_native_usage_coverage.py"
+    },
+    {
+      "blob": "7e4302ed83bab5b3317b5bb1dba4ec7e33f09ada",
+      "bytes": 72407,
+      "path": "test/fixtures/agent_supervisor/repair_typed_scientific_git_binding/original_embedded_observation_owner_e243cdf7.py.txt"
+    },
+    {
+      "blob": "30b6cb604dfdb348fb9bcf27992f5fe52271d2b4",
+      "bytes": 114644,
+      "path": "tests/unit/agent_supervisor/test_scientific_closed_capacity_continuation.py"
+    }
+  ],
+  "schema": "supervisor-preservation-validation/v1",
+  "validation_scope": "Static syntax, candidate reconstruction and exact preservation only; no runtime validation or new numerical qualification."
+}

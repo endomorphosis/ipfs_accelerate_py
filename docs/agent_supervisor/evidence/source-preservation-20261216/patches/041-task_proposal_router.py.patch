@@ -1,0 +1,94 @@
+--- a/ipfs_accelerate_py/agent_supervisor/planning/task_proposal_router.py
++++ b/ipfs_accelerate_py/agent_supervisor/planning/task_proposal_router.py
+@@ -239,7 +239,7 @@
+     bootstrap: BootstrapCallback | None = None
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER"
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL"
+-    default_model: str = "gpt-5.3-codex-spark"
++    default_model: str = ""
+     default_max_new_tokens: int = 2048
+     default_timeout_seconds: int = 300
+ 
+@@ -299,7 +299,7 @@
+     decision_runtime: Any = field(default=None, repr=False, compare=False)
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER"
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL"
+-    default_model: str = "gpt-5.3-codex-spark"
++    default_model: str = ""
+     default_max_new_tokens: int = 2048
+     default_timeout_seconds: int = 300
+     batch_usage_binding: BatchProviderUsageBinding | None = field(
+@@ -468,7 +468,7 @@
+     decision_runtime: Any = None,
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER",
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL",
+-    default_model: str = "gpt-5.3-codex-spark",
++    default_model: str = "",
+     default_max_new_tokens: int = 2048,
+     default_timeout_seconds: int = 300,
+ ) -> TaskProposalRouterCliConfig:
+@@ -540,7 +540,7 @@
+     batch_usage_binding: BatchProviderUsageBinding | None = None,
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER",
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL",
+-    default_model: str = "gpt-5.3-codex-spark",
++    default_model: str = "",
+     default_max_new_tokens: int = 2048,
+     default_timeout_seconds: int = 300,
+ ) -> int:
+@@ -621,7 +621,7 @@
+     decision_runtime: Any = None,
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER",
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL",
+-    default_model: str = "gpt-5.3-codex-spark",
++    default_model: str = "",
+     default_max_new_tokens: int = 2048,
+     default_timeout_seconds: int = 300,
+ ) -> ConfiguredTaskProposalRouterRunner:
+@@ -694,7 +694,7 @@
+     decision_runtime: Any = None,
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER",
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL",
+-    default_model: str = "gpt-5.3-codex-spark",
++    default_model: str = "",
+     default_max_new_tokens: int = 2048,
+     default_timeout_seconds: int = 300,
+ ) -> ConfiguredTaskProposalRouterRunner:
+@@ -785,7 +785,7 @@
+     decision_runtime: Any = None,
+     provider_env: str = "IPFS_DATASETS_PY_LLM_PROVIDER",
+     model_env: str = "IPFS_DATASETS_PY_LLM_MODEL",
+-    default_model: str = "gpt-5.3-codex-spark",
++    default_model: str = "",
+     default_max_new_tokens: int = 2048,
+     default_timeout_seconds: int = 300,
+ ) -> ConfiguredTaskProposalRouterRunner:
+@@ -1607,7 +1607,7 @@
+     task_id: str = "",
+     generate: bool = False,
+     provider: str = "",
+-    model: str = "gpt-5.3-codex-spark",
++    model: str = "",
+     max_new_tokens: int = 2048,
+     timeout_seconds: int = 300,
+     allow_local_fallback: bool = False,
+@@ -1616,7 +1616,9 @@
+ 
+     from ..todo_daemon.implementation_daemon import parse_task_file, parse_task_text
+     from ..todo_daemon.llm import LlmRouterInvocation
+-
++    from ..todo_daemon.llm_defaults import default_supervisor_text_model
++
++    model = model or default_supervisor_text_model(provider)
+     binding = config.repository_context
+     if binding is not None:
+         if not isinstance(binding, RepositoryPlanningContext):
+@@ -1956,7 +1958,7 @@
+ 
+     repo_root: Path = field(default_factory=Path.cwd)
+     provider: str | None = None
+-    model: str = "gpt-5.3-codex-spark"
++    model: str = ""
+     branch_count: int = 3
+     max_new_tokens: int = 4096
+     timeout_seconds: int = 300

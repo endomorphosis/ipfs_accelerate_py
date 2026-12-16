@@ -1,0 +1,57 @@
+--- a/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py
++++ b/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py
+@@ -116,7 +116,6 @@
+     build_scan_result,
+     scan_identity,
+ )
+-from ..campaign_host_capability import host_has_snapshot_builder, should_retry_stalled_task
+ from ..prompt.prompt_workflow import RescueOperation, prompt_workflow_cid
+ from ..rescue.rescue_planner import RescuePlanner, RescuePlannerPolicy, RescuePlanningRequest
+ from ..rescue.supervisor_watchdog import (
+@@ -10549,18 +10548,6 @@
+             }
+ 
+         def retry(context: Any) -> Mapping[str, Any]:
+-            capability = should_retry_stalled_task(affected_task_id, stall_reason=reason)
+-            if not capability.retry_implementation:
+-                # Reuse the current revision/claim guard and quarantine handler.
+-                # A host capability decision does not grant fresh repair authority.
+-                result = quarantine(context)
+-                action_details["state_repair"].update(
+-                    classification=capability.classification.value,
+-                    retry_implementation=False,
+-                    host_capability_reason=capability.reason,
+-                )
+-                self._record_event("host_capability_blocked", capability.to_dict())
+-                return result
+             repair = self.repair_blocked_progress_state(
+                 state, reason, now_ts=time.time()
+             )
+@@ -21919,19 +21906,6 @@
+         )
+         return max(0.0, now_ts - anchor) <= max_age_seconds + grace_seconds
+ 
+-    def _campaign_snapshot_builder_running(self) -> bool:
+-        processes: list[dict[str, Any]] = []
+-        proc = Path("/proc")
+-        if not proc.is_dir():
+-            return False
+-        for item in proc.iterdir():
+-            if not item.name.isdigit():
+-                continue
+-            line = process_command_line(int(item.name))
+-            if line:
+-                processes.append({"cmdline": line})
+-        return host_has_snapshot_builder(processes)
+-
+     def _implementation_log_stall_reason(self, state: PortalTaskState, *, now_ts: float) -> str:
+         if not state.active_task_id or not state.implementation_in_progress:
+             return ""
+@@ -21941,7 +21915,6 @@
+             self._active_agent_worker_processes()
+             or state.active_phase in {"validating", "merge_reconciliation", "merge_resolver"}
+             or self._active_validation_subprocess_exists()
+-            or self._campaign_snapshot_builder_running()
+         ):
+             return ""
+         threshold = max(0.0, float(self.config.implementation_log_stall_seconds))

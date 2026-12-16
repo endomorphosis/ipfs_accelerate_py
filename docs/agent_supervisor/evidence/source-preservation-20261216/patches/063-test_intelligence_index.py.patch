@@ -1,0 +1,20 @@
+--- a/test/test_intelligence_index.py
++++ b/test/test_intelligence_index.py
+@@ -72,9 +72,15 @@
+     assert intelligence_floor_for_task("", min_intelligence=50) == 50
+ 
+ 
+-def test_unpinned_supervisor_invocation_selects_efficient_model(tmp_path: Path) -> None:
++def test_unpinned_supervisor_invocation_defaults_to_grok(tmp_path: Path) -> None:
+     config = LlmRouterInvocation(repo_root=tmp_path, task_kind="implementation")
+-    assert config.model_name == DEFAULT_CODEX_MODEL
++    resolved = apply_efficient_llm_route(config, discover=False)
++    assert (resolved.provider, resolved.model_name) == ("grok_cli", "grok-4.7")
++    assert not resolved.catalog_revision
++
++
++def test_supervisor_explicit_auto_selects_efficient_model(tmp_path: Path) -> None:
++    config = LlmRouterInvocation(repo_root=tmp_path, model_name="auto", task_kind="implementation")
+     resolved = apply_efficient_llm_route(config, discover=False)
+     assert resolved.model_name == "glm-5.3-flash"
+     assert resolved.provider == "openrouter"

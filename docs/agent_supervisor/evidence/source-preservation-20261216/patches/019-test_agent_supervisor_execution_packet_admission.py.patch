@@ -1,0 +1,181 @@
+--- a/test/api/test_agent_supervisor_execution_packet_admission.py
++++ b/test/api/test_agent_supervisor_execution_packet_admission.py
+@@ -599,23 +599,16 @@
+ 
+ 
+ def _portal_packet_selector_probe(*, forbid_queue=False):
+-    """Probe collaborators; keep the public selector and merge predicate real."""
++    """Only external collaborators are probes; the real selector stays intact."""
+     effects = []
+     queue_calls = []
+-    repair_calls = []
+-    merge_checks = []
+     retained = {"spent_attempts": {"FLAGGED": 5, "ELIGIBLE": 7},
+                 "cooldowns": {"retained-other-task": "original-deadline"}}
+-    canonical_refs = {
+-        task_id: content_identity({"schema": "selector-fixture-current-revision/v1",
+-                                   "task_id": task_id, "revision": 2})
+-        for task_id in ("FLAGGED", "ELIGIBLE")
+-    }
+ 
+     def forbidden(label):
+         def fail(*_args, **_kwargs):
+             effects.append(label)
+-            pytest.fail("selector attempted an unexpected effect: " + label)
++            pytest.fail("selector attempted unsafe admission/repair effect: " + label)
+         return fail
+ 
+     def queue_call(label, result):
+@@ -625,20 +618,6 @@
+             queue_calls.append((label, identity))
+             return result
+         return call
+-
+-    def has_pending(identity):
+-        if forbid_queue:
+-            return forbidden("merge_queue_lookup")(identity)
+-        merge_checks.append(identity)
+-        # Retained display-alias rows must not suppress the current revision.
+-        return identity in canonical_refs
+-
+-    def public_repair(name):
+-        def observe(ready_by_id):
+-            if forbid_queue:
+-                return forbidden(name)(ready_by_id)
+-            repair_calls.append((name, dict(ready_by_id)))
+-        return observe
+ 
+     queue = SimpleNamespace(
+         is_cooled_down=queue_call("cooldown", False),
+@@ -650,14 +629,11 @@
+     probe = SimpleNamespace(
+         manual_completion_authority_revalidation_only=False,
+         _manual_completion_authority_revalidation_only_task=lambda _task: False,
++        _task_has_blocking_pending_merge=lambda _task: False,
+         _strict_off_mission_deprioritized_task_ids=lambda _strategy: set(),
+         degradation_state=SimpleNamespace(degraded_submodules=lambda: []),
+         _inflight_submodule_paths=lambda: set(),
+-        _canonical_ref=lambda task: canonical_refs[task.task_id],
+-        merge_queue=SimpleNamespace(has_pending_for_task=has_pending),
+-        _queued_merge_candidates=forbidden("stale_display_alias_reconciliation"),
+-        _latest_implementation_finished_by_task=forbidden("stale_display_alias_history"),
+-        _implementation_commit_was_reconciled=forbidden("stale_display_alias_commit"),
++        _canonical_ref=lambda task: "cid:" + task.task_id,
+         task_queue=queue,
+         _todo_vector_selection_context=lambda _tasks, _ready: {},
+         _todo_vector_selection_rank=lambda _task, _context: (),
+@@ -668,21 +644,16 @@
+         _run_implementation=forbidden("provider_dispatch"),
+         _require_provider_task_contract=forbidden("provider_contract"),
+     )
+-    probe._task_has_blocking_pending_merge = (
+-        lambda task: PortalImplementationDaemon._task_has_blocking_pending_merge(probe, task)
+-    )
+-    # These are legitimate public-selector collaborators. Observe their inputs
+-    # without running unrelated repair campaigns or removing the public calls.
++    # These four repairs are intentionally absent from the primary caller.
++    # Transplanting the whole older qualified selector must fail this seam test.
+     for name in (
+         "_release_repaired_dependency_preflight_cooldowns",
+         "_release_repaired_read_only_validation_cooldowns",
+         "_release_obsolete_provider_repair_cooldowns",
+         "_release_obsolete_venv_launcher_cooldowns",
+     ):
+-        setattr(probe, name, public_repair(name))
+-    return SimpleNamespace(daemon=probe, effects=effects, queue_calls=queue_calls,
+-        repair_calls=repair_calls, merge_checks=merge_checks, retained=retained,
+-        canonical_refs=canonical_refs)
++        setattr(probe, name, forbidden(name))
++    return probe, effects, queue_calls, retained
+ 
+ 
+ def test_portal_packet_selection_flagged_only_has_no_queue_or_repair_effects(monkeypatch):
+@@ -698,19 +669,19 @@
+     task = SimpleNamespace(task_id="FLAGGED", metadata={"execution packet required": "true"},
+         title="Flagged metadata work", acceptance="Preserve current authority", priority="P0",
+         track="ops", depends_on=())
+-    context = _portal_packet_selector_probe(forbid_queue=True)
+-    before = deepcopy(context.retained)
++    probe, effects, queue_calls, retained = _portal_packet_selector_probe(forbid_queue=True)
++    before = deepcopy(retained)
+     statuses = {task.task_id: "ready"}
+     selected = PortalImplementationDaemon._select_next_task(
+-        context.daemon, [task], statuses, {}, {}, {}, downstream_unlock_by_task={})
++        probe, [task], statuses, {}, {}, {}, downstream_unlock_by_task={})
+     assert selected is None
+     assert observed == [task.metadata]
+-    assert context.effects == context.queue_calls == context.repair_calls == context.merge_checks == []
+-    assert context.retained == before
++    assert effects == queue_calls == []
++    assert retained == before
+     assert statuses == {task.task_id: "ready"}
+ 
+ 
+-def test_portal_packet_selection_preserves_eligible_peer_and_public_cooldown_repairs(monkeypatch):
++def test_portal_packet_selection_preserves_eligible_peer_with_scoped_cooldown_repairs(monkeypatch):
+     from ipfs_accelerate_py.agent_supervisor.task_sources import execution_packet_admission as packet_gate
+     observed = []
+     actual_predicate = packet_gate.execution_packet_required_metadata
+@@ -725,30 +696,43 @@
+         track="ops", depends_on=())
+     eligible = SimpleNamespace(task_id="ELIGIBLE", metadata={}, title="Unflagged legacy work",
+         acceptance="Existing selection is allowed", priority="P1", track="ops", depends_on=())
+-    context = _portal_packet_selector_probe()
+-    before = deepcopy(context.retained)
+-    statuses = {"FLAGGED": "ready", "ELIGIBLE": "ready"}
+-    selected = PortalImplementationDaemon._select_next_task(
+-        context.daemon, [flagged, eligible], statuses, {}, {}, {}, downstream_unlock_by_task={})
+-    assert selected is eligible
+-    assert observed == [flagged.metadata, eligible.metadata]
+-    assert context.effects == []
+-    assert context.merge_checks == [context.canonical_refs["ELIGIBLE"]]
+-    assert context.queue_calls == [("cooldown", context.canonical_refs["ELIGIBLE"]),
+-                                   ("penalty", context.canonical_refs["ELIGIBLE"]),
+-                                   ("selection", context.canonical_refs["ELIGIBLE"])]
+-    assert [name for name, _ready in context.repair_calls] == [
++    probe, effects, queue_calls, retained = _portal_packet_selector_probe()
++    before = deepcopy(retained)
++    # The captured current N selector legitimately repairs cooldowns for its
++    # already-filtered legacy ready set. Assert the exact original seam while
++    # denying all flagged-task access or persisted/provider effects.
++    repairs = []
++    repair_names = (
+         "_release_repaired_dependency_preflight_cooldowns",
+         "_release_repaired_read_only_validation_cooldowns",
+         "_release_obsolete_provider_repair_cooldowns",
+         "_release_obsolete_venv_launcher_cooldowns",
+-    ]
+-    assert all(set(ready) == {"ELIGIBLE"} and ready["ELIGIBLE"] is eligible
+-               for _name, ready in context.repair_calls)
+-    assert context.retained == before
++    )
++    def record_repair(name):
++        def observe(ready_by_id):
++            assert set(ready_by_id) == {"ELIGIBLE"}
++            assert ready_by_id["ELIGIBLE"] is eligible
++            assert ready_by_id["ELIGIBLE"].metadata == {}
++            repairs.append((name, tuple(ready_by_id)))
++        return observe
++    for name in repair_names:
++        setattr(probe, name, record_repair(name))
++    statuses = {"FLAGGED": "ready", "ELIGIBLE": "ready"}
++    selected = PortalImplementationDaemon._select_next_task(
++        probe, [flagged, eligible], statuses, {}, {}, {}, downstream_unlock_by_task={})
++    assert selected is eligible
++    assert observed == [flagged.metadata, eligible.metadata]
++    assert repairs == [(name, ("ELIGIBLE",)) for name in repair_names]
++    assert effects == []
++    assert queue_calls == [("cooldown", "cid:ELIGIBLE"),
++                           ("penalty", "cid:ELIGIBLE"),
++                           ("selection", "cid:ELIGIBLE")]
++    assert retained == before
+     assert statuses == {"FLAGGED": "ready", "ELIGIBLE": "ready"}
+-
+-
++# Dedicated native execution-only route. These cases use the original fixture
++# above: real temporary intent/coordinator databases, registered distinct local
++# profiles and genuine native signatures. Positive cases execute the declared
++# producer and verifier through the original validation scheduler.
+ def _metadata_execution_policy(s):
+     from ipfs_accelerate_py.agent_supervisor.todo_daemon.native_metadata_execution import EXECUTION_POLICY_SCHEMA
+     return {"schema": EXECUTION_POLICY_SCHEMA, "task_cid": s.cid,

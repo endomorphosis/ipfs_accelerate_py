@@ -1,0 +1,79 @@
+--- a/test/api/test_agent_supervisor_runtime_cas.py
++++ b/test/api/test_agent_supervisor_runtime_cas.py
+@@ -863,76 +863,3 @@
+     assert failed_directories == [replacements[0].parent]
+     assert returned_receipts == []
+     assert store.metrics().writes == 0
+-
+-
+-def test_directory_sync_without_optional_open_flag(
+-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+-) -> None:
+-    import os
+-    import stat
+-
+-    root = tmp_path / "store"
+-    real_fsync = os.fsync
+-    synced_dirs = []
+-
+-    def record_sync(fd: int) -> None:
+-        metadata = os.fstat(fd)
+-        real_fsync(fd)
+-        if stat.S_ISDIR(metadata.st_mode):
+-            synced_dirs.append(metadata)
+-
+-    with monkeypatch.context() as platform:
+-        platform.delattr(os, "O_DIRECTORY", raising=False)
+-        platform.setattr(os, "fsync", record_sync)
+-        store = RuntimeCAS(root)
+-        record = store.put({"value": 1}, binding=_binding(), namespace="analysis")
+-
+-    assert any(os.path.samestat(entry, root.stat()) for entry in synced_dirs)
+-    assert RuntimeCAS(root).lookup(record.artifact_id).hit
+-
+-
+-def test_existing_store_under_search_only_parent(
+-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+-) -> None:
+-    import errno
+-    import os
+-
+-    parent = tmp_path / "search-only"
+-    root = parent / "writable-store"
+-    root.mkdir(parents=True)
+-    real_open = os.open
+-
+-    # Model a directory we may traverse but cannot list, even when running as root.
+-    def open_as_owner(path, *args, **kwargs):
+-        if path == parent:
+-            raise PermissionError(errno.EACCES, "parent allows traversal only")
+-        return real_open(path, *args, **kwargs)
+-
+-    monkeypatch.setattr(os, "open", open_as_owner)
+-    store = RuntimeCAS(root)
+-    record = store.put({"result": "saved"}, binding=_binding(), namespace="analysis")
+-    assert RuntimeCAS(root).lookup(record.artifact_id).hit
+-
+-
+-def test_failed_directory_creation_sync_is_retried(
+-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+-) -> None:
+-    import errno
+-    import os
+-
+-    root = tmp_path / "shared"
+-    real_fsync = os.fsync
+-
+-    def fail_parent_sync(fd: int) -> None:
+-        if root.exists() and os.path.samestat(os.fstat(fd), tmp_path.stat()):
+-            raise PermissionError(errno.EACCES, "directory sync refused")
+-        real_fsync(fd)
+-
+-    with monkeypatch.context() as fault:
+-        fault.setattr(os, "fsync", fail_parent_sync)
+-        for _ in range(2):
+-            with pytest.raises(PermissionError, match="directory sync refused"):
+-                DirectorySharedImmutableStore(root)
+-            assert root.is_dir()
+-
+-    assert DirectorySharedImmutableStore(root).path == root

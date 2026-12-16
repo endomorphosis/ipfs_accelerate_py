@@ -1,0 +1,420 @@
+--- a/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon_runner.py
++++ b/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon_runner.py
+@@ -11,8 +11,9 @@
+ import subprocess
+ import sys
+ import time
+-from dataclasses import dataclass, field
++from dataclasses import dataclass
+ from pathlib import Path
++from types import MappingProxyType
+ from typing import Any, Callable, Mapping, Sequence
+ 
+ from ..objectives.scan_receipts import RefillScanResult
+@@ -32,25 +33,6 @@
+ IDLE_DAEMON_PASS_LOG_INTERVAL_SECONDS = 300.0
+ 
+ 
+-def _owner_input_recovery_kwargs(
+-    owner_input_owner_id: str | None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None,
+-    owner_input_retry_seconds: int,
+-) -> dict[str, Any]:
+-    """Forward explicit settings without importing a daemon or delivery target."""
+-    if ((owner_input_owner_id is None
+-         or (type(owner_input_owner_id) is str and owner_input_owner_id == ""))
+-            and owner_input_handler is None
+-            and type(owner_input_retry_seconds) is int
+-            and owner_input_retry_seconds == 30):
+-        return {}
+-    return {
+-        "owner_input_owner_id": owner_input_owner_id,
+-        "owner_input_handler": owner_input_handler,
+-        "owner_input_retry_seconds": owner_input_retry_seconds,
+-    }
+-
+-
+ def daemon_pass_is_idle(result: Mapping[str, Any]) -> bool:
+     """Return whether a pass made no durable or implementation progress."""
+ 
+@@ -78,7 +60,16 @@
+         "wake_kinds",
+         "requirement_id",
+     )
+-    return {key: result[key] for key in keys if key in result}
++    compact = {key: result[key] for key in keys if key in result}
++    wait = result.get("assignment_wait")
++    if isinstance(wait, Mapping):
++        compact["assignment_wait"] = {
++            key: wait[key] for key in (
++                "status", "request_id", "generation", "reason", "event_created"
++            ) if key in wait
++        }
++        compact["assignment_wait"]["notification_acknowledged"] = wait.get("delivery") is not None
++    return compact
+ 
+ 
+ def log_daemon_pass_result(
+@@ -128,14 +119,18 @@
+     strategy_path: Path
+     events_path: Path
+     pass_index: int = 0
+-
+-    def for_pass(self, pass_index: int) -> "ImplementationDaemonRunContext":
++    assignment_request: Mapping[str, Any] | None = None
++
++    def for_pass(
++        self, pass_index: int, *, assignment_request: Mapping[str, Any] | None = None,
++    ) -> "ImplementationDaemonRunContext":
+         return ImplementationDaemonRunContext(
+             parsed=self.parsed,
+             state_path=self.state_path,
+             strategy_path=self.strategy_path,
+             events_path=self.events_path,
+             pass_index=pass_index,
++            assignment_request=assignment_request,
+         )
+ 
+ 
+@@ -159,7 +154,7 @@
+ 
+ @dataclass(frozen=True)
+ class DaemonLoopHook:
+-    """One before/after hook for a configured implementation daemon loop."""
++    """One before/after or assignment-needed hook in the existing loop."""
+ 
+     phase: str
+     message: str
+@@ -181,11 +176,6 @@
+     default_objective_path: Path | None = None
+     default_objective_bundle_dir: Path | None = None
+     pass_complete_message: str = "Portal implementation daemon pass complete: %s"
+-    owner_input_owner_id: str | None = None
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = field(
+-        default=None, repr=False,
+-    )
+-    owner_input_retry_seconds: int = 30
+ 
+     def run_configured(
+         self,
+@@ -206,10 +196,6 @@
+             default_objective_bundle_dir=self.default_objective_bundle_dir,
+             hooks=hooks,
+             pass_complete_message=pass_complete_message or self.pass_complete_message,
+-            **_owner_input_recovery_kwargs(
+-                self.owner_input_owner_id, self.owner_input_handler,
+-                self.owner_input_retry_seconds,
+-            ),
+         )
+ 
+     def run_configured_from_paths(
+@@ -492,9 +478,6 @@
+     default_objective_path: Path | str | None = None,
+     default_objective_bundle_dir: Path | str | None = None,
+     pass_complete_message: str = "Portal implementation daemon pass complete: %s",
+-    owner_input_owner_id: str | None = None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+-    owner_input_retry_seconds: int = 30,
+ ) -> ConfiguredImplementationDaemonRunner:
+     """Build reusable daemon runner wiring bound to a project repository."""
+ 
+@@ -518,9 +501,6 @@
+             Path(default_objective_bundle_dir) if default_objective_bundle_dir is not None else None
+         ),
+         pass_complete_message=pass_complete_message,
+-        **_owner_input_recovery_kwargs(
+-            owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+-        ),
+     )
+ 
+ 
+@@ -534,9 +514,6 @@
+     default_objective_path: Path | str | None = None,
+     default_objective_bundle_dir: Path | str | None = None,
+     pass_complete_message: str = "Portal implementation daemon pass complete: %s",
+-    owner_input_owner_id: str | None = None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+-    owner_input_retry_seconds: int = 30,
+ ) -> ConfiguredImplementationDaemonRunner:
+     """Build a configured daemon runner using conventional namespace defaults."""
+ 
+@@ -552,9 +529,6 @@
+             else namespace_paths.objective_bundle_dir
+         ),
+         pass_complete_message=pass_complete_message,
+-        **_owner_input_recovery_kwargs(
+-            owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+-        ),
+     )
+ 
+ 
+@@ -588,9 +562,6 @@
+     llm_merge_resolver_command: DaemonMergeResolverCommand = "",
+     worktree_submodule_paths: Sequence[str] | None = None,
+     run_pass_complete_message: str | None = None,
+-    owner_input_owner_id: str | None = None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+-    owner_input_retry_seconds: int = 30,
+ ) -> ConfiguredDaemonBootstrapRunner:
+     """Build a namespace-scoped daemon bootstrap runner with reusable defaults."""
+ 
+@@ -603,9 +574,6 @@
+         default_objective_path=default_objective_path,
+         default_objective_bundle_dir=default_objective_bundle_dir,
+         pass_complete_message=pass_complete_message,
+-        **_owner_input_recovery_kwargs(
+-            owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+-        ),
+     )
+     effective_worktree_submodule_paths = (
+         tuple(worktree_submodule_paths)
+@@ -1549,29 +1517,17 @@
+     configured_board_live_admission: (
+         ConfiguredBoardLiveCapsuleAdmission | None
+     ) = None,
+-    owner_input_owner_id: str | None = None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+-    owner_input_retry_seconds: int = 30,
+ ) -> tuple[object, ImplementationDaemonRunContext]:
+     """Build a portal or database implementation daemon from parsed CLI args."""
+ 
+     from .implementation_daemon import (
+         DEFAULT_IMPLEMENTATION_TIMEOUT_SECONDS,
+         DatabaseImplementationDaemon,
+-        _validate_owner_input_recovery_options,
+         PortalImplementationDaemon,
+         database_program_from_daemon_namespace,
+         is_database_authority_mode,
+     )
+ 
+-    _validate_owner_input_recovery_options(
+-        owner_input_owner_id=owner_input_owner_id,
+-        owner_input_handler=owner_input_handler,
+-        owner_input_retry_seconds=owner_input_retry_seconds,
+-    )
+-    owner_input_kwargs = _owner_input_recovery_kwargs(
+-        owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+-    )
+     apply_merge_resolver_environment(parsed)
+     state_paths = implementation_state_paths(parsed)
+     program = database_program_from_daemon_namespace(parsed)
+@@ -1634,7 +1590,6 @@
+             strict_task_sharding=getattr(
+                 parsed, "strict_task_sharding", False
+             ),
+-            **owner_input_kwargs,
+             **owner_bootstrap,
+         )
+         bind_database_portal_execution_from_args(
+@@ -1655,13 +1610,6 @@
+             state_path=optional_state,
+             strategy_path=optional_strategy,
+             events_path=optional_events,
+-        )
+-
+-    if owner_input_kwargs:
+-        from .implementation_daemon import DatabaseImplementationAuthorityError
+-
+-        raise DatabaseImplementationAuthorityError(
+-            "owner-input recovery requires a database-authoritative runner"
+         )
+ 
+     worktree_submodule_paths = (
+@@ -1765,26 +1713,14 @@
+     provider_fn: Callable[..., Any] | None = None,
+     effect_fn: Callable[..., Any] | None = None,
+     validation_fn: Callable[..., Any] | None = None,
+-    owner_input_owner_id: str | None = None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+-    owner_input_retry_seconds: int = 30,
+ ) -> object:
+     """Build a DatabaseImplementationDaemon@1 from CLI/env authority bindings."""
+ 
+     from .implementation_daemon import (
+         DatabaseImplementationDaemon,
+-        _validate_owner_input_recovery_options,
+         database_program_from_daemon_namespace,
+     )
+ 
+-    _validate_owner_input_recovery_options(
+-        owner_input_owner_id=owner_input_owner_id,
+-        owner_input_handler=owner_input_handler,
+-        owner_input_retry_seconds=owner_input_retry_seconds,
+-    )
+-    owner_input_kwargs = _owner_input_recovery_kwargs(
+-        owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+-    )
+     program = database_program_from_daemon_namespace(parsed)
+     db_paths = resolve_database_implementation_paths(parsed)
+     resolved_db = Path(database_path) if database_path is not None else db_paths["database_path"]
+@@ -1825,9 +1761,104 @@
+         strict_task_sharding=getattr(parsed, "strict_task_sharding", False),
+         execution_slice_task_cids=tuple(getattr(parsed, "execution_slice_task_cid", ()) or ()),
+         execution_slice_task_ids=tuple(getattr(parsed, "execution_slice_task_id", ()) or ()),
+-        **owner_input_kwargs,
+         **owner_bootstrap,
+     )
++
++
++def _immutable_assignment_request(value: Any) -> Any:
++    """Detach the journal's JSON data without sharing mutable provider state."""
++    if isinstance(value, Mapping):
++        if any(type(key) is not str for key in value):
++            raise ValueError("assignment request keys must be strings")
++        return MappingProxyType({key: _immutable_assignment_request(item)
++                                 for key, item in value.items()})
++    if isinstance(value, (list, tuple)):
++        return tuple(_immutable_assignment_request(item) for item in value)
++    if value is None or type(value) in (str, int, bool):
++        return value
++    raise ValueError("assignment request must contain only journal JSON data")
++
++
++def _deliver_assignment_request(
++    daemon: Any, context: ImplementationDaemonRunContext,
++    result: dict[str, Any], hook: DaemonLoopHook | None, logger: logging.Logger,
++) -> None:
++    """Notify a configured status-specific owner until durable ACK.
++
++    The callback receives no execution grant. It must use the request ID for
++    idempotence and put any separately authorized work through the existing
++    authoritative task source. Its acknowledgement is not task acceptance.
++    """
++    wait = result.get("assignment_wait")
++    if hook is None or not isinstance(wait, Mapping) or wait.get("delivery") is not None:
++        return
++    if hook.phase == "assignment_needed":
++        expected_status = "awaiting_assignment"
++    elif hook.phase == "assignment_owner_required":
++        expected_status = "awaiting_owner"
++    else:
++        raise ValueError("assignment notification requires its explicit owner phase")
++    if wait.get("status") != expected_status:
++        return
++    if (expected_status == "awaiting_assignment"
++            and (result.get("blocked") is True or result.get("deferred") is True
++                 or result.get("retained_attempt_settlement_required") is True)):
++        return
++    if (wait.get("requires_existing_atomic_claim_and_admission") is not True
++            or any(wait.get(flag) is not False for flag in (
++                "dispatch_authorized", "retries_authorized", "attempt_budgets_reset",
++                "goal_mutation_authorized", "custody_release_authorized"))):
++        raise RuntimeError("assignment notification has no valid advisory scope")
++    # Keep the existing assignment-only callback API compatible. Only the
++    # explicitly configured intervention hook can read/ACK an owner wait.
++    status_arguments = ({"expected_status": expected_status}
++                        if expected_status == "awaiting_owner" else {})
++    pending = daemon.pending_assignment_request(wait.get("request_id"), **status_arguments)
++    if pending is None:
++        result["assignment_notification_skipped"] = "request_not_current_pending"
++        return
++    request = _immutable_assignment_request(pending)
++    notification_context = context.for_pass(context.pass_index, assignment_request=request)
++    timeout = getattr(context.parsed, "daemon_hook_timeout_seconds", None)
++    if timeout is None:
++        timeout = _env_float(DAEMON_HOOK_TIMEOUT_ENV, DEFAULT_DAEMON_HOOK_TIMEOUT_SECONDS)
++    try:
++        ack = _run_hook_callback_with_timeout(
++            hook.callback, notification_context, timeout_seconds=float(timeout or 0.0),
++        )
++    except (ConnectionError, TimeoutError) as exc:
++        # This catch surrounds only notification, never run_once or a provider.
++        result["assignment_notification_error"] = {
++            "request_id": request["request_id"], "kind": type(exc).__name__,
++        }
++        logger.warning("Assignment notification failed for %s", request["request_id"], exc_info=True)
++        return
++    if (type(ack) is not dict or set(ack) != {"request_id", "disposition"}
++            or type(ack.get("request_id")) is not str
++            or ack["request_id"] != request["request_id"]
++            or type(ack.get("disposition")) is not str
++            or ack["disposition"] not in ("recorded", "no_authorized_work")):
++        result["assignment_notification_error"] = {
++            "request_id": request["request_id"], "kind": "invalid_acknowledgement",
++        }
++        logger.warning("Assignment notification did not acknowledge %s", request["request_id"])
++        raise ValueError("assignment notification requires its exact request acknowledgement")
++    # A storage or stale-generation error is not swallowed as a notification
++    # failure. The owner must preserve the failed journal transition.
++    saved = daemon.acknowledge_assignment_request(
++        request["request_id"], disposition=ack["disposition"], **status_arguments,
++    )
++    # Report the same authenticated request the callback received. An after
++    # hook may have changed the earlier pass copy; only its observational
++    # event-created flag is retained, never its status, frontier or authority.
++    result["assignment_wait"] = {
++        **pending, "delivery": saved["delivery"],
++        "event_created": wait.get("event_created") is True,
++    }
++    result["assignment_wait_write_count"] = (
++        result.get("assignment_wait_write_count", 0) + int(saved["newly_recorded"])
++    )
++    logger.log(hook.log_level, hook.message, ack)
+ 
+ 
+ def _run_hooks(
+@@ -1908,9 +1939,17 @@
+         )
+     )
+     effective_hooks = () if authority_revalidation_only else hooks
++    notification_hooks = tuple(hook for hook in effective_hooks if hook.phase in (
++        "assignment_needed", "assignment_owner_required"))
++    notification_owners = {hook.phase: hook for hook in notification_hooks}
+     pass_index = 0
+     last_idle_info_at: float | None = None
+     try:
++        if len(notification_owners) != len(notification_hooks):
++            raise ValueError("exactly one notification owner per wait phase may be configured")
++        if notification_owners and not all(callable(getattr(daemon, name, None)) for name in (
++                "pending_assignment_request", "acknowledge_assignment_request")):
++            raise RuntimeError("assignment notification requires the existing durable acknowledgement owner")
+         while True:
+             pass_context = context.for_pass(pass_index)
+             _run_hooks(
+@@ -1925,6 +1964,13 @@
+                 phase="after",
+                 context=pass_context,
+                 logger=logger,
++            )
++            wait = result.get("assignment_wait")
++            owner_phase = ("assignment_owner_required"
++                           if isinstance(wait, Mapping) and wait.get("status") == "awaiting_owner"
++                           else "assignment_needed")
++            _deliver_assignment_request(
++                daemon, pass_context, result, notification_owners.get(owner_phase), logger,
+             )
+             now = time.monotonic()
+             emit_idle_info = (
+@@ -1977,22 +2023,11 @@
+     default_objective_bundle_dir: Path | None = None,
+     hooks: Sequence[DaemonLoopHook] = (),
+     pass_complete_message: str = "Portal implementation daemon pass complete: %s",
+-    owner_input_owner_id: str | None = None,
+-    owner_input_handler: Callable[[Mapping[str, Any]], Any] | None = None,
+-    owner_input_retry_seconds: int = 30,
+ ) -> None:
+     """Parse, build, and run a configured portal implementation daemon."""
+ 
+-    from .implementation_daemon import parse_args, _validate_owner_input_recovery_options
+-
+-    _validate_owner_input_recovery_options(
+-        owner_input_owner_id=owner_input_owner_id,
+-        owner_input_handler=owner_input_handler,
+-        owner_input_retry_seconds=owner_input_retry_seconds,
+-    )
+-    owner_input_kwargs = _owner_input_recovery_kwargs(
+-        owner_input_owner_id, owner_input_handler, owner_input_retry_seconds,
+-    )
++    from .implementation_daemon import parse_args
++
+     parsed = parse_args(list(argv))
+     configure_daemon_logging(parsed)
+     daemon, context = build_portal_implementation_daemon_from_args(
+@@ -2002,7 +2037,6 @@
+         default_implementation_protected_paths=default_implementation_protected_paths,
+         default_objective_path=default_objective_path,
+         default_objective_bundle_dir=default_objective_bundle_dir,
+-        **owner_input_kwargs,
+     )
+     run_portal_implementation_daemon_loop(
+         daemon,

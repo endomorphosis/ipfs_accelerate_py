@@ -1,0 +1,11 @@
+--- a/ipfs_accelerate_py/agent_supervisor/entrypoints/provider_route.py
++++ b/ipfs_accelerate_py/agent_supervisor/entrypoints/provider_route.py
+@@ -18,7 +18,7 @@
+ # Compatibility evidence types live here; the legacy entrypoint contract stays
+ # quota-only/medium.  The source-bound v3 high route is resolved exclusively by
+ # ``ipfs_accelerate_py.llm_router`` and is never inferred from these defaults.
+-PRIMARY_MODEL_ID = "grok-4.7"; FALLBACK_MODEL_ID = "gpt-6.1-sol"; FALLBACK_REASONING_EFFORT = "medium"
++PRIMARY_MODEL_ID = "grok-4.7"; FALLBACK_MODEL_ID = "gpt-6.1-terra"; FALLBACK_REASONING_EFFORT = "medium"
+ PROVIDER_ROUTE_POLICY_SCHEMA = "ipfs_accelerate_py/agent-supervisor/entrypoints/provider-route-policy@2"
+ PROVIDER_ATTEMPT_RECEIPT_SCHEMA = "ipfs_accelerate_py/agent-supervisor/entrypoints/provider-attempt-receipt@2"
+ QUOTA_EXHAUSTION_EVIDENCE_SCHEMA = "ipfs_accelerate_py/agent-supervisor/entrypoints/quota-exhaustion-evidence@2"

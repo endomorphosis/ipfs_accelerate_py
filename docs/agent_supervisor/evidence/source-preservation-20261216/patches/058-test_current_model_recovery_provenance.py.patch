@@ -1,0 +1,18 @@
+--- a/test/api/test_current_model_recovery_provenance.py
++++ b/test/api/test_current_model_recovery_provenance.py
+@@ -9,7 +9,7 @@
+ )
+ 
+ 
+-@pytest.mark.parametrize("model", ["gpt-5.6-terra", "gpt-6.1-sol", "unrecognized-model"])
++@pytest.mark.parametrize("model", ["gpt-5.6-terra", "gpt-6.1-sol", "gpt-6.1-terra", "unrecognized-model"])
+ @pytest.mark.parametrize("legacy_preflight", [False, True])
+ def test_damaged_retained_command_preserves_model_recovery_fence(
+     tmp_path, monkeypatch, model, legacy_preflight,
+@@ -38,5 +38,5 @@
+         task_id="T-1", attempt=1, task_revision_cid="task:fixture",
+     )
+ 
+-    assert protected is (not legacy_preflight and model in {"gpt-5.6-terra", "gpt-6.1-sol"})
++    assert protected is (not legacy_preflight and model in {"gpt-5.6-terra", "gpt-6.1-sol", "gpt-6.1-terra"})
+     assert reservation is None  # Damaged retained evidence never admits execution.

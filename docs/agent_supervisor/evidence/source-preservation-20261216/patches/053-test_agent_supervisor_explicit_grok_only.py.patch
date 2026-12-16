@@ -1,0 +1,42 @@
+--- a/test/api/test_agent_supervisor_explicit_grok_only.py
++++ b/test/api/test_agent_supervisor_explicit_grok_only.py
+@@ -98,7 +98,7 @@
+     command = command_only_daemon._build_implementation_command(tmp_path)
+     fallback = json.loads(command[command.index("--codex-fallback-command-json") + 1])
+     assert fallback[:2] == ["/fixture/codex", "exec"]
+-    assert fallback[fallback.index("-m") + 1] == "gpt-6.1-sol"
++    assert fallback[fallback.index("-m") + 1] == "gpt-6.1-terra"
+     assert "--agent-implementation-route-json" in command
+ 
+ 
+@@ -109,7 +109,7 @@
+         primary_provider_id="grok_cli",
+         primary_model_id="grok-4.7",
+         fallback_provider_id="codex",
+-        fallback_model_id="gpt-6.1-sol",
++        fallback_model_id="gpt-6.1-terra",
+         fallback_trigger="primary_quota_exhausted",
+         fallback_reasoning_effort=reasoning_effort,
+     )
+@@ -121,3 +121,21 @@
+     binding = json.loads(command[command.index("--agent-implementation-route-json") + 1])
+     assert binding == route.as_binding_dict()
+     assert "--grok-failure-receipt-nonce" in command
++
++
++def test_latched_quota_uses_terra_even_with_a_direct_codex_override(
++    command_only_daemon, tmp_path, monkeypatch,
++):
++    monkeypatch.setenv(implementation_daemon.IMPLEMENTATION_PROVIDER_ENV, "auto")
++    monkeypatch.setenv("IPFS_ACCELERATE_AGENT_CODEX_MODEL", "direct-only-model")
++    monkeypatch.setattr(implementation_daemon.shutil, "which", lambda name: "/fixture/" + name)
++    monkeypatch.setattr(
++        implementation_provider_auto, "select_auto_implementation_provider",
++        lambda **kwargs: SimpleNamespace(
++            decision=implementation_provider_auto.AutoProviderDecision.CODEX,
++            to_dict=lambda: {"decision": "codex"},
++        ),
++    )
++    command = command_only_daemon._build_implementation_command(tmp_path)
++    assert command[:2] == ["/fixture/codex", "exec"]
++    assert command[command.index("-m") + 1] == "gpt-6.1-terra"

@@ -1,0 +1,11 @@
+--- a/config/legal_autoformalization_span_section_recovery_scheduler.json
++++ b/config/legal_autoformalization_span_section_recovery_scheduler.json
+@@ -34,7 +34,7 @@
+     "primary_provider_id": "grok_cli",
+     "primary_model_id": "grok-4.7",
+     "fallback_provider_id": "codex",
+-    "fallback_model_id": "gpt-6.1-sol",
++    "fallback_model_id": "gpt-6.1-terra",
+     "fallback_trigger": "primary_quota_exhausted",
+     "fallback_reasoning_effort": "medium",
+     "max_concurrency": 1,

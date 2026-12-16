@@ -1,0 +1,31 @@
+--- a/test/api/test_agent_supervisor_fleet_provider_route_contract.py
++++ b/test/api/test_agent_supervisor_fleet_provider_route_contract.py
+@@ -35,10 +35,10 @@
+ 
+ 
+ def _policy(tmp_path):
+-    return dict(cwd=str(tmp_path), argv=["fixture-codex", "exec", "--model", "gpt-6.1-sol",
++    return dict(cwd=str(tmp_path), argv=["fixture-codex", "exec", "--model", "gpt-6.1-terra",
+         "-c", 'model_reasoning_effort="high"', "--json"], implementation_route=dict(
+         primary_provider_id="grok_cli", primary_model_id="grok-4.7",
+-        fallback_provider_id="codex", fallback_model_id="gpt-6.1-sol",
++        fallback_provider_id="codex", fallback_model_id="gpt-6.1-terra",
+         fallback_trigger="primary_quota_exhausted", fallback_reasoning_effort="high"))
+ 
+ 
+@@ -58,7 +58,7 @@
+     assert fallback._uses_packaged_grok_adapter(primary)
+     assert command[command.index("--fallback-policy") + 1] == "grok_quota_only"
+     assert command[command.index("--probe-grok-model") + 1] == "grok-4.7"
+-    assert command[command.index("--probe-codex-model") + 1] == "gpt-6.1-sol"
++    assert command[command.index("--probe-codex-model") + 1] == "gpt-6.1-terra"
+ 
+ 
+ @pytest.mark.parametrize("prefix", [(), ("-P",)])
+@@ -198,5 +198,5 @@
+     if eligible:
+         assert calls["codex"][0].stdin.value == prompt
+     assert calls["readiness"][0]["grok_model"] == "grok-4.7"
+-    assert calls["readiness"][0]["codex_model"] == "gpt-6.1-sol"
++    assert calls["readiness"][0]["codex_model"] == "gpt-6.1-terra"
+     assert "--require-terminal-quota-frame" in primary

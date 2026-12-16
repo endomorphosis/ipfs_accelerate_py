@@ -1,0 +1,54 @@
+--- a/test/api/test_supervisor_current_model_route.py
++++ b/test/api/test_supervisor_current_model_route.py
+@@ -18,14 +18,15 @@
+ def test_current_route_roundtrips_without_authorizing_authentication_fallback():
+     route = llm_router.resolve_agent_implementation_route(default_route='legacy')
+     assert route.primary_model_id == 'grok-4.7'
+-    assert route.fallback_model_id == 'gpt-6.1-sol'
++    assert route.fallback_model_id == 'gpt-6.1-terra'
+     assert not route.permits_authentication_unavailable
+     assert llm_router.resolve_agent_implementation_route(**route.as_dict()) == route
+-    assert 'grok47-sol61' in route.route_id
++    assert 'grok47-terra61' in route.route_id
+ 
+ 
+ @pytest.mark.parametrize('field, model', [
+     ('primary_model_id', 'grok-4.6'),
++    ('fallback_model_id', 'gpt-6.1-sol'),
+     ('fallback_model_id', 'gpt-5.6-sol'),
+     ('fallback_model_id', 'gpt-5.6-terra'),
+ ])
+@@ -52,7 +53,7 @@
+     command = daemon._grok_cli_command(workspace_path=workspace, fallback_reasoning_effort=reasoning)
+     assert command[command.index('--model') + 1] == 'grok-4.7'
+     fallback = json.loads(command[command.index('--codex-fallback-command-json') + 1])
+-    assert fallback[fallback.index('-m') + 1] == 'gpt-6.1-sol'
++    assert fallback[fallback.index('-m') + 1] == 'gpt-6.1-terra'
+     runner._validate_codex_quota_fallback_command(fallback, workspace=workspace,
+                                                 expected_fallback_reasoning_effort=reasoning)
+     fallback[fallback.index('-m') + 1] = 'gpt-5.6-sol'
+@@ -73,8 +74,23 @@
+     evidence = QuotaExhaustionEvidence(preferred_provider='grok', preferred_model_id='grok-4.7',
+         usage_evidence_cid='usage:fixture', observed_capability_cid='capability:fixture', observed_at_ms=1000)
+     decision = evaluate_quota_fallback(policy, quota_evidence=evidence, now_ms=1001)
+-    assert decision.admitted and decision.selected_model_id == 'gpt-6.1-sol'
++    assert decision.admitted and decision.selected_model_id == 'gpt-6.1-terra'
+     for change in ({'repository_effect_observed': True}, {'prior_fallback_dispatches': 1},
+                    {'prompt_selected_fallback': True}, {'fallback_model_id': 'gpt-5.6-sol'}):
+         with pytest.raises(ProviderRouteError):
+             evaluate_quota_fallback(policy, quota_evidence=evidence, **change)
++
++
++def test_autoformalization_board_defaults_resolve_the_same_ordered_pair():
++    from pathlib import Path
++
++    root = Path(__file__).resolve().parents[2]
++    boards = sorted((root / "config").glob("legal_autoformalization_*_scheduler.json"))
++    assert boards
++    for board in boards:
++        provider = json.loads(board.read_bytes())["provider"]
++        assert provider["primary_model_id"] == "grok-4.7", board
++        assert provider["fallback_model_id"] == "gpt-6.1-terra", board
++        assert provider["fallback_trigger"] == "primary_quota_exhausted", board
++        route = llm_router.resolve_agent_implementation_route(default_route="legacy")
++        assert all(provider[key] == value for key, value in route.as_dict().items()), board

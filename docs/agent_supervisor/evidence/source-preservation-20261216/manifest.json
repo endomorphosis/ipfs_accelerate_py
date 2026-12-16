@@ -1,0 +1,2186 @@
+{
+  "active_control_databases_opened": false,
+  "baseline_main": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+  "defaults_modified": false,
+  "entries": [
+    {
+      "baseline_blob": "38b26c913cca2c243181a5aee8036ac0d0e23012",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "e2a4f34a2a26a53311fa6007f6e990655f690543",
+      "candidate_bytes": 41699,
+      "candidate_sha256": "9e44c920a4e353374356afdf4990bdf47aaf07eeea4ad1df79b417b760612f75",
+      "patch": "patches/000-EXECUTION_AND_RECOVERY.md.patch",
+      "patch_bytes": 6047,
+      "patch_sha256": "431a405e4a006958292e60088e2d032e32d917be8507ecea3194f6f51f96a607",
+      "path": "docs/architecture/agent_supervisor/EXECUTION_AND_RECOVERY.md",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/docs/architecture/agent_supervisor/EXECUTION_AND_RECOVERY.md",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "8f10f17441e18f3505797d79eaa0fa84c3a45d8e",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "0a0c8c432439c4336f656d99cebc8fcd65da10d8",
+      "candidate_bytes": 112100,
+      "candidate_sha256": "3ad5feadb87d713944f2abbf874965e06a642560408d6c37fc61300f5e27cd98",
+      "patch": "patches/001-program_analysis_cache.py.patch",
+      "patch_bytes": 4522,
+      "patch_sha256": "910d1ca18958c83f10e8812eba812110592419f343718b670de7664ef3b6ff06",
+      "path": "ipfs_accelerate_py/agent_supervisor/analysis/program_analysis_cache.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/analysis/program_analysis_cache.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "04293817290cb1e04bfcc4e8ac84eb24a35c4897",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "206a4a32fde7f375c6e79d4e9cceed910f25edf1",
+      "candidate_bytes": 215634,
+      "candidate_sha256": "8abac6e234d6c5cade6f53910fc84184c88f4946857284cef28cf14cb8814a60",
+      "patch": "patches/002-goal_completion.py.patch",
+      "patch_bytes": 4291,
+      "patch_sha256": "9ae05b272bc0f18ffc5fb1a60b9a6a9f407c721502c8b13ad07203f62470d923",
+      "path": "ipfs_accelerate_py/agent_supervisor/objectives/goal_completion.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/objectives/goal_completion.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "e25eb9a444be65304eb6a2133235d8e10d267151",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "41a0a64b8ef66e3233fb682e76d14bedf19ae1ff",
+      "candidate_bytes": 47650,
+      "candidate_sha256": "d530384762a39c9abc29c9c61f7a00f2f5ab2a42590efe40c7327b4d2ea0c406",
+      "patch": "patches/003-README.md.patch",
+      "patch_bytes": 3709,
+      "patch_sha256": "aae2e423c525fb879f116d7e567b472247d377475355a14f527857e10c802ef3",
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/README.md",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/runtime/README.md",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "293c5fcf73212c8169819978f0c7e21fc3019856",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "85d7c0cc6f82da152f2a384e859884a2f42b97d6",
+      "candidate_bytes": 105397,
+      "candidate_sha256": "4287ef23555d85d505f13d02f2bcb4694ebc18c7d43c6066ac07bcb859f19942",
+      "patch": "patches/004-runtime_cas.py.patch",
+      "patch_bytes": 1587,
+      "patch_sha256": "fae8e94ecae6bcedb8ce1001f45068be46f3aa58efe622a9eb3d3d8c3342477f",
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/runtime_cas.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/runtime/runtime_cas.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "1cefec2e526814402cfe22d05fd64987d5561e8b",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "06f7faf008473521351a55ebfb09956091a8779e",
+      "candidate_bytes": 28154,
+      "candidate_sha256": "80c6fda668734116e7a324efb25f47784eca3d07ac27273c68e6f463d6842e3d",
+      "patch": "patches/005-board_stall_watchdog.py.patch",
+      "patch_bytes": 21284,
+      "patch_sha256": "53840660ac9c9a8891253f2fe72e83334c381c92d0a396ec3477a8d7533d807d",
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/board_stall_watchdog.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/task_sources/board_stall_watchdog.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "192056935e5a21c3b5964ff61c92c3a76392a819",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "1ae9d6074a1161ea6f07bea99d544d9e13f1a89e",
+      "candidate_bytes": 458447,
+      "candidate_sha256": "8c82b4d9e14e2c2c169ff6236ae0c852d013376b23075815c61e8b3682a4f416",
+      "patch": "patches/006-intent_repository.py.patch",
+      "patch_bytes": 21204,
+      "patch_sha256": "9c7d3ca0ad1991e76ec8aee97de11b2eb4af187446f99f5e8bc3e402dd3f3d7c",
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/intent_repository.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/task_sources/intent_repository.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "1c113484b73f089cf6fff08c7a54fcf6acf6c8af",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "22652bf73e16cbe37b8849dfc0cd298a271d7426",
+      "candidate_bytes": 3511440,
+      "candidate_sha256": "3817094d1bac0137f192d094ed1fe8fa8e4919fc0cae220482a4bd4c618d33fe",
+      "patch": "patches/007-implementation_daemon.py.patch",
+      "patch_bytes": 36681,
+      "patch_sha256": "dc48f996ffe39da4258a98072120cce7a2bf3cca48529449a834d293cdc5b225",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "f5024785a1106936e0c225b8ce6d4ff011bff44c",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "2f79295cecbfcc2c5cd1c44285adedcaa59d6c40",
+      "candidate_bytes": 84374,
+      "candidate_sha256": "5d0c781c897e2e28528ce4779556aabe69edb8ffa209680ba5af46e93e2f1bd6",
+      "patch": "patches/008-implementation_daemon_runner.py.patch",
+      "patch_bytes": 18388,
+      "patch_sha256": "b64b315e36cb5643d8708ca079294d5eee58283ded994391694bc41be986fcef",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon_runner.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon_runner.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "27d4abac169aa9631fdcc814924e0bb6b99d63c5",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "e0447bebf2f7c9dc56db4fe3b7d1e13ff6be8062",
+      "candidate_bytes": 1083858,
+      "candidate_sha256": "88a249daa5ac52eeb196b3a81358885ba803f1b57bced217582ccde091b62a88",
+      "patch": "patches/009-implementation_supervisor.py.patch",
+      "patch_bytes": 2693,
+      "patch_sha256": "d455ed6d2cbad91c74fd47e9a3f95380c0ad1afa0a1f6f39151d69d8fd7db70b",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "8b63003ed1faf442c5207c086016a2c2e63ead21",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "8931c76436f4c2cb4779c02641c145e3debd7414",
+      "candidate_bytes": 28607,
+      "candidate_sha256": "bf84858bd0f32d8660765921720c43d56462cdd3efca5657b038bdd7ad38dffa",
+      "patch": "patches/010-openai_codex_cli_integration.py.patch",
+      "patch_bytes": 55216,
+      "patch_sha256": "2f5f64bad99fa73cce1ff323c3a20473d680411482a267bda69579364286c078",
+      "path": "ipfs_accelerate_py/cli_integrations/openai_codex_cli_integration.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/ipfs_accelerate_py/cli_integrations/openai_codex_cli_integration.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "6e056ba378d198e9a9ae9716275fb1b773d18050",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "cb5582e45ac575456a38ec6664be4a04ff73b0d9",
+      "candidate_bytes": 238971,
+      "candidate_sha256": "848cb0d12c29bd9450a52bbe589acc18b98d18cba852855e5a3d820afdfbb5b6",
+      "patch": "patches/011-test_agent_supervisor_database_implementation_daemon.py.patch",
+      "patch_bytes": 95045,
+      "patch_sha256": "2c00e4ecdb4cacf3912aa05ee5000094e58b3bf1380b4162bc579fbc59352108",
+      "path": "test/api/test_agent_supervisor_database_implementation_daemon.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_agent_supervisor_database_implementation_daemon.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "2e7bb5788e46c20e9f25b74b237571cdf086abee",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "2a5276c2b6333c169eefa3dd71493431aea6211e",
+      "candidate_bytes": 74515,
+      "candidate_sha256": "4f352d68df756a077237e3803b26b06530483877cb7851c1f91ec9c359751846",
+      "patch": "patches/012-test_agent_supervisor_implementation_daemon_runner.py.patch",
+      "patch_bytes": 1080,
+      "patch_sha256": "dd1326fa51a4d6d7779be80557ddab90e48e0385dd2a08ca756d847aaf1dda39",
+      "path": "test/api/test_agent_supervisor_implementation_daemon_runner.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_agent_supervisor_implementation_daemon_runner.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "12c57367ed34d1b72dcab8c81c24383397cf334b",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "af48e77b99a9ad9cb741e2bbf58db7a3f639285f",
+      "candidate_bytes": 35421,
+      "candidate_sha256": "1b726201e3459448859c8e072fea36bd082aa62c6133327a8e7f55adf423f249",
+      "patch": "patches/013-test_agent_supervisor_program_analysis_cache.py.patch",
+      "patch_bytes": 12691,
+      "patch_sha256": "26e7bbe4764af4a9b1a9f5dbc579aea268fa27c9d729c1f2ac56b76902a9c7ca",
+      "path": "test/api/test_agent_supervisor_program_analysis_cache.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_agent_supervisor_program_analysis_cache.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "75324c034fc04d412b5b022faf48c9a4c9d8b480",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "40fdf1a32f22bcc97598666bb29b74647d33bec5",
+      "candidate_bytes": 28476,
+      "candidate_sha256": "f5916b7cee1ec6ae15c60b75b5bb4ac479d85ce6536b708d58206fe2aa68fa85",
+      "patch": "patches/014-test_agent_supervisor_runtime_cas.py.patch",
+      "patch_bytes": 2706,
+      "patch_sha256": "b4c8564009a3b9e8a534ba166255be58b376a1579fef9048cf62144f7081b4d3",
+      "path": "test/api/test_agent_supervisor_runtime_cas.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_agent_supervisor_runtime_cas.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "97c14eef24c713d5148bd36522ccba12d05eed3f",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "9ad1217f4789a2ebe50aeebccd23c417bcd13758",
+      "candidate_bytes": 15042,
+      "candidate_sha256": "cfcabf395a6440e422dbab94a4e28047479f46a38f608c6ec3bc7d37419fc5bb",
+      "patch": "patches/015-test_board_stall_watchdog.py.patch",
+      "patch_bytes": 42972,
+      "patch_sha256": "76f8ab4f7d996bb332f8e15f90718d92e393745f642096b000ffb1f06b9c63b1",
+      "path": "test/api/test_board_stall_watchdog.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_board_stall_watchdog.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "82964add9d3ce937c69ac73b4d2d30a17c80a5fc",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "b8583b3ee10888d13927b761cf998a6450f15a27",
+      "candidate_bytes": 33896,
+      "candidate_sha256": "850c8b2b64c504b3f7d95c8f0475592a5393c90729c45ab77842e7ca4fba1c31",
+      "patch": "patches/016-test_codex_thread_handoff.py.patch",
+      "patch_bytes": 105196,
+      "patch_sha256": "0167cafdc645db9254ba2d856e0fc89811c9c5f3dd213683d2ec00efe255d3a4",
+      "path": "test/api/test_codex_thread_handoff.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_codex_thread_handoff.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": null,
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "f855f2699262ad20bf362fa46b76144bd20b74e6",
+      "candidate_bytes": 2638,
+      "candidate_sha256": "3b575e44abf7c0278ccc0f762b6cca5bcf8229c2a7d4c49c4212ba5729562c61",
+      "patch": "patches/017-test_provisional_goal_closeout.py.patch",
+      "patch_bytes": 2804,
+      "patch_sha256": "fdb3ca68fefacff6f58aeb3bd5b03e357c539aefeecb50293f3421bc42fba13b",
+      "path": "test/api/test_provisional_goal_closeout.py",
+      "reconstruction_verified": true,
+      "scope": "primary",
+      "source_path": "/home/barberb/lift_coding/external/ipfs_accelerate/test/api/test_provisional_goal_closeout.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "1c113484b73f089cf6fff08c7a54fcf6acf6c8af",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "217c9f1518af59bd62f40fc8aeef8cb1cad5bc1b",
+      "candidate_bytes": 3392683,
+      "candidate_sha256": "36b6aa3725d5c55621d35809bc747f1901c0aed04d855a6e56e1049cfc105fd9",
+      "patch": "patches/018-implementation_daemon.py.patch",
+      "patch_bytes": 169759,
+      "patch_sha256": "a4ccea9d348460448e6d29130ebd4c3c4f2291bfdf2d9808d42f76f7077c6a94",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "reconstruction_verified": true,
+      "scope": "legal-ir-native-metadata-executor-20261029",
+      "source_path": "/home/barberb/lift_coding/.worktrees/legal-ir-native-metadata-executor-20261029/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "c0ab7463d58900a13bd350af32187dcbbefb2926",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "2b9f0b4ef2cb03bd2aa9a1f35562fb32f7351200",
+      "candidate_bytes": 71323,
+      "candidate_sha256": "117ec9862a819e3cd55604c24e935b31a367e149383422c61aa7a584a5b76ab2",
+      "patch": "patches/019-test_agent_supervisor_execution_packet_admission.py.patch",
+      "patch_bytes": 9280,
+      "patch_sha256": "1a58925e7db1df890e889d7a51fc6bf813549920421b29bac65271eec5873b8a",
+      "path": "test/api/test_agent_supervisor_execution_packet_admission.py",
+      "reconstruction_verified": true,
+      "scope": "legal-ir-native-metadata-executor-20261029",
+      "source_path": "/home/barberb/lift_coding/.worktrees/legal-ir-native-metadata-executor-20261029/test/api/test_agent_supervisor_execution_packet_admission.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "efec3b2f3317e253ec84bc821720cc39e17e8cd0",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "7ef39dd1f46dcf23f880d1ba5fd70dfd3ae4ee0c",
+      "candidate_bytes": 72579,
+      "candidate_sha256": "efff5138bbe90b8f9b867728f657728b6d91b5294a2aec7f0a648a69c5bc81d1",
+      "patch": "patches/020-native_executor_health.py.patch",
+      "patch_bytes": 42262,
+      "patch_sha256": "7a9d9e90f64af94e0d3c9b6163d2ac52a9c220fe9c76cc8e3133639ec4307bb0",
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/native_executor_health.py",
+      "reconstruction_verified": true,
+      "scope": "legal-ir-scientific-source-lease-recovery-20261031",
+      "source_path": "/home/barberb/lift_coding/.worktrees/legal-ir-scientific-source-lease-recovery-20261031/ipfs_accelerate_py/agent_supervisor/rescue/native_executor_health.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "5b49beede2999c0f56a2b5d015feff81bf89fcd2",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "7eae29c0e2fe52958bd3dd112a749bb717eff7f8",
+      "candidate_bytes": 109012,
+      "candidate_sha256": "84e743fc76af6dbe34fb48f59801a1f02aea7e945008653cf767e8696d2fb10a",
+      "patch": "patches/021-scientific_executor.py.patch",
+      "patch_bytes": 351221,
+      "patch_sha256": "ff0e7144cf7216b2f56a76e7f96ae954c2a7de531ed3198590f2e13847bb120f",
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/scientific_executor.py",
+      "reconstruction_verified": true,
+      "scope": "legal-ir-scientific-source-lease-recovery-20261031",
+      "source_path": "/home/barberb/lift_coding/.worktrees/legal-ir-scientific-source-lease-recovery-20261031/ipfs_accelerate_py/agent_supervisor/rescue/scientific_executor.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "abb54d1dd3bb7a05565d765a9002ee82ff05ac2d",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "1bd32dcbb58883343e9e2705de2ef34a4cea9dc0",
+      "candidate_bytes": 6514,
+      "candidate_sha256": "305684d3b0a21c1dd33b29aa1387dc020f76a2e52ec39bfb60429a468218a9dd",
+      "patch": "patches/022-legal_autoformalization_bootstrap_scheduler.json.patch",
+      "patch_bytes": 464,
+      "patch_sha256": "5a4a3ec192e8e3f1dfc0f3e617062ae255aead12f09aa1167db74d67d47783bc",
+      "path": "config/legal_autoformalization_bootstrap_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_bootstrap_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "1b552a3857cac83cd97f05bf480c05d55318a0fb",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "c618aaab7965807e63b5b8e32ccff029b0147f0a",
+      "candidate_bytes": 4989,
+      "candidate_sha256": "e28d170bd762a43e947a9d28efc8edaf8083118dd87e78840ba87647de0fc834",
+      "patch": "patches/023-legal_autoformalization_foundations_scheduler.json.patch",
+      "patch_bytes": 468,
+      "patch_sha256": "81b8e4c3a69d539bbda92a24b8111360713aa3c3252d98c5390a92ce292696e7",
+      "path": "config/legal_autoformalization_foundations_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_foundations_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "2823738b4810665c1e9003a780adff8ce2892f24",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "6616a8807639004b17127ac85f47bd06e8625757",
+      "candidate_bytes": 3926,
+      "candidate_sha256": "badadf1ce17783526a0fe5ae46734a14700dc7eef8c6db371ba11b6fdcae1e8b",
+      "patch": "patches/024-legal_autoformalization_graphs_scheduler.json.patch",
+      "patch_bytes": 458,
+      "patch_sha256": "2781694279a3517cb98fbd3ad49dc3afd1897f948c079a3ec510afd592b7c013",
+      "path": "config/legal_autoformalization_graphs_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_graphs_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "92cb28dfec232c8a454ec20e4d2397ce54b8cd6a",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "d061f2a699ce69dc398f52627f03d280225470e8",
+      "candidate_bytes": 3932,
+      "candidate_sha256": "c3236d8504280047d81eb82bf9c0c51794966a4529d0e97f1322bf4e8fa9b89f",
+      "patch": "patches/025-legal_autoformalization_intake_scheduler.json.patch",
+      "patch_bytes": 458,
+      "patch_sha256": "c3008bd96867941416265fcb4a9b7bdf26a659d1362287765f9b093c6749a6ea",
+      "path": "config/legal_autoformalization_intake_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_intake_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "fe5f09060ed16258f1f09f329aadc2be2c0f4c6f",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "a5938df0f8365802626659794915c0bf67c11705",
+      "candidate_bytes": 4094,
+      "candidate_sha256": "20637fa9560222a4c397a1692a10cf2ba136037b5d04a5f0a9905e878c214838",
+      "patch": "patches/026-legal_autoformalization_parent_pages_scheduler.json.patch",
+      "patch_bytes": 470,
+      "patch_sha256": "476814ffd0ad1664fa65e90d6136624514923104657b383d7a7c09cf77e08726",
+      "path": "config/legal_autoformalization_parent_pages_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_parent_pages_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "4ef34a5152a1666ac06162471868d319969cad04",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "2bc6a4de18aed04098b124a41f0d76f4bd17a6d8",
+      "candidate_bytes": 3969,
+      "candidate_sha256": "f1fa08e987a958603478b08ac8e0709f1bdaaf6f42d746a303598ad9690f3fda",
+      "patch": "patches/027-legal_autoformalization_primary_scheduler.json.patch",
+      "patch_bytes": 460,
+      "patch_sha256": "f3eb75fdd3a882bbf4f2736e4dda42fcd0fa4b29f60849d864e44748c1b1c703",
+      "path": "config/legal_autoformalization_primary_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_primary_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "81000f4f5e6b98b14fd002d4eb3d220d02a06c4e",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "8e6b377dc698920af52ed469bc4c1fca27f72109",
+      "candidate_bytes": 4198,
+      "candidate_sha256": "196a5665192e7aa9e77f451bdcbfaf1c3606e6010301b3ef0ab9466ebb0a2d70",
+      "patch": "patches/028-legal_autoformalization_source_alignment_scheduler.json.patch",
+      "patch_bytes": 478,
+      "patch_sha256": "8d2cad632582e76dff7b6be3858b1c7ea7d9230642791ea3b30590fee054e19a",
+      "path": "config/legal_autoformalization_source_alignment_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_source_alignment_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "a066ebb52d86cec367a79a732df40da34b2ed96e",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "9f1c556c1194d0d94684ce1f5f7c2e1c6f323190",
+      "candidate_bytes": 4126,
+      "candidate_sha256": "cfd454aa35614041602f622d2bc600f9d1d6882a1ded0ff74f1ddc1ed8cfbf23",
+      "patch": "patches/029-legal_autoformalization_source_custody_scheduler.json.patch",
+      "patch_bytes": 474,
+      "patch_sha256": "495e5bab0814bdf069cfcaa6c74ee92be2fa283161729559dab75c762c55d3b4",
+      "path": "config/legal_autoformalization_source_custody_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_source_custody_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "b21af4f0f2d68d6b36fe8ce46172681e86b43946",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "aa767e33ef2a3f1297e26c007ea0779c24474b00",
+      "candidate_bytes": 4300,
+      "candidate_sha256": "6ce8bfdca922c4a59eaab14458043a61ef01c8c21d589c582b07951f522536a4",
+      "patch": "patches/030-legal_autoformalization_source_views_recovery_scheduler.json.patch",
+      "patch_bytes": 488,
+      "patch_sha256": "f6da75a441f5d3052754747842b46b3e017a940b54a68232a02d728e9c001666",
+      "path": "config/legal_autoformalization_source_views_recovery_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_source_views_recovery_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "b1233058d1a9e2e52aefbd9195c725eff62b5ed2",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "6ff2b95a14dbcd3e9d07bd22ba378fa9517ab591",
+      "candidate_bytes": 4075,
+      "candidate_sha256": "7636a1a01a59e684aa04e30613fe82e0fada4d9a4077e024cd03878052875d61",
+      "patch": "patches/031-legal_autoformalization_source_views_scheduler.json.patch",
+      "patch_bytes": 470,
+      "patch_sha256": "8a42c81185c47d0b9ab193f957bb22ae3b2be3cfa561ea69f76ee3cc7d19f95d",
+      "path": "config/legal_autoformalization_source_views_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_source_views_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "a39da3123b23dbc3bf2c9468641931f1ddefa047",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "265b3f0548d61a2f2411b054185bf8f1ce176596",
+      "candidate_bytes": 4506,
+      "candidate_sha256": "bc060249a40b96c7fbb893fee085f3f408b9d248289fe2b099c5019ba63912de",
+      "patch": "patches/032-legal_autoformalization_span_reconstruction_recovery_scheduler.json.patch",
+      "patch_bytes": 502,
+      "patch_sha256": "6a24bc2f05772cb42fd76f5c50a06bb8dd78e5b6d74218d517ce0b90380794bb",
+      "path": "config/legal_autoformalization_span_reconstruction_recovery_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_span_reconstruction_recovery_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "0963c5b7a2d4de1c0c70bcd13e95d23dfad23ca4",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "4c7c51e445966d60121aeacf183a1edc9297f153",
+      "candidate_bytes": 4273,
+      "candidate_sha256": "bb4e85e065a76236c6927849f885cb9b5a62b10bc593b68e6f863a971e0b8d7b",
+      "patch": "patches/033-legal_autoformalization_span_reconstruction_scheduler.json.patch",
+      "patch_bytes": 484,
+      "patch_sha256": "13909c05aa29868e788d43e3e4cbc87e2f17d46e17060ab66b302fa6870e39be",
+      "path": "config/legal_autoformalization_span_reconstruction_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_span_reconstruction_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "91a1797eeadbf46c0a863751c0842f9acd0f44d7",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "f166b04e1b2c31e7bccac6a1bc52a46a415ea259",
+      "candidate_bytes": 3962,
+      "candidate_sha256": "ee97355202a724c18128fbe0c41b4596697bd8e69e147bf97a61b11f7ca8c421",
+      "patch": "patches/034-legal_autoformalization_span_section_recovery_scheduler.json.patch",
+      "patch_bytes": 488,
+      "patch_sha256": "92e6d096f96ab8172dc5dbab5681095e311a0d449a2ca74bea8eece1142b3506",
+      "path": "config/legal_autoformalization_span_section_recovery_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_span_section_recovery_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "fcfb65ba57b56b168249420b6673cbd339ad48dc",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "a47d8f9e54129bbe6844abcd0803f88799bd2a81",
+      "candidate_bytes": 4076,
+      "candidate_sha256": "02d2ba1a0ba8a0001cba904f2235303a274607cd627c3e9a0547921110b27d2f",
+      "patch": "patches/035-legal_autoformalization_span_section_scheduler.json.patch",
+      "patch_bytes": 470,
+      "patch_sha256": "429201700a13419b545ea840e35646f255743a2994991df6650ae7528be58436",
+      "path": "config/legal_autoformalization_span_section_scheduler.json",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/config/legal_autoformalization_span_section_scheduler.json",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "143fe4c064f3c3af7814b217aadc01f8a4940dd2",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "1871407d82a3d2481b41f6c82a7a2e92c41f0af9",
+      "candidate_bytes": 358472,
+      "candidate_sha256": "7599a05a9218cf8ca63a2078805904d95fa039c22b4589b7c5f64d766ef2076e",
+      "patch": "patches/036-agent_implementation_route.py.patch",
+      "patch_bytes": 6268,
+      "patch_sha256": "0adf9d72c94dc7e846d6cc9d75280eae1602f211d1ff877d7e3fb0e4a5f3435c",
+      "path": "ipfs_accelerate_py/agent_implementation_route.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_implementation_route.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "280499a12ecc88f5dffcbed72ec89df9ae29b0ac",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "79fa67aa5996a3183c5d35c2969cb7f1abb36e39",
+      "candidate_bytes": 87461,
+      "candidate_sha256": "512874e4f57d57953d0ed1ee831503141ae230de362212d5ddf4dbf42530a122",
+      "patch": "patches/037-profile_authority.py.patch",
+      "patch_bytes": 879,
+      "patch_sha256": "031f759cb9c0c581074df5d0fde29c6811199e31c8f9dcf0f301fd70adb7c3b0",
+      "path": "ipfs_accelerate_py/agent_supervisor/control/profile_authority.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/control/profile_authority.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "069e9c0e8c2d9f0ae613a818ca15dd9b9f9108e8",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "2e997cadfeeb4305cfd0f55cb2243204ed69d5f8",
+      "candidate_bytes": 17112,
+      "candidate_sha256": "5e098b011c0569ee3d74a48e7f63646d5f2dc3040ded3fc7b50f2a078de9a28f",
+      "patch": "patches/038-provider_route.py.patch",
+      "patch_bytes": 945,
+      "patch_sha256": "892710b237a2a6991626bee105fef777a4c23c7532f9efc29394938731d3d13d",
+      "path": "ipfs_accelerate_py/agent_supervisor/entrypoints/provider_route.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/entrypoints/provider_route.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "fbf0e4fa304af4ebefb1e7e89aa17a9dbe4b0467",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "c34be222632ef9e4c79fdfb6cde146cef12aa3e0",
+      "candidate_bytes": 7855,
+      "candidate_sha256": "fe56fceac95489550237e8d2853a57d6636314f9845b3e9163c83409b3f873bd",
+      "patch": "patches/039-llm_merge_resolver_fallback.py.patch",
+      "patch_bytes": 1009,
+      "patch_sha256": "f2c4e3ee419c952321e07764966bc95bf36a16afe08556f0b7ad7c94fc14ba37",
+      "path": "ipfs_accelerate_py/agent_supervisor/integrations/llm_merge_resolver_fallback.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/integrations/llm_merge_resolver_fallback.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "ac1623bba4a13214a3314e73c63240747a9cd89f",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "d572f155db0ee411db2aa645dce68628074b6a6b",
+      "candidate_bytes": 191652,
+      "candidate_sha256": "f3d76909d89049319d30dc849fe70c0e9b52413ba725978269f89fdb0faebb73",
+      "patch": "patches/040-objective_daemon.py.patch",
+      "patch_bytes": 1624,
+      "patch_sha256": "bb752c40b42991bc91d8979c8ebbb8d543af2a765fea2e95705b784f0dd14a9d",
+      "path": "ipfs_accelerate_py/agent_supervisor/objectives/objective_daemon.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/objectives/objective_daemon.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "4e01132fe71d5810bf9387a54198c476c7bf2dbc",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "24d0d8f7bca4c3c0c04ffa7f5bf71cda1030d50a",
+      "candidate_bytes": 156041,
+      "candidate_sha256": "4396a34d2786c111d3aac15821eb629d66685bb0b0817753bf03ef43f9acd455",
+      "patch": "patches/041-task_proposal_router.py.patch",
+      "patch_bytes": 3721,
+      "patch_sha256": "309ef2c0ad895fd511f169d2b0b344b269a8968159f65b0820e7fbde58a236c4",
+      "path": "ipfs_accelerate_py/agent_supervisor/planning/task_proposal_router.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/planning/task_proposal_router.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "497b533eb4951ab01232a9887ee144d1a4157cbb",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "804cae8b4eeeb2da531e5045afc7e2b1ddfc25c7",
+      "candidate_bytes": 16723,
+      "candidate_sha256": "c263eed9b2fdfec1895e731c0baeccc9debc8cf6456b7d3d15edc3b9f643278d",
+      "patch": "patches/042-worldwide_legal_search_provider.py.patch",
+      "patch_bytes": 1005,
+      "patch_sha256": "4af92131f947a80a8d1ed464c29f00f425dfa3bdb73e611dfd9c0cef7adb0f42",
+      "path": "ipfs_accelerate_py/agent_supervisor/project_adapters/worldwide_legal_search_provider.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/project_adapters/worldwide_legal_search_provider.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "d7416e5f5705adf585fdd28c4766ffee9cbcbbfc",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "d966821a2285cd1a957134f3499578a9b82b088e",
+      "candidate_bytes": 132378,
+      "candidate_sha256": "b19ed37b6bb17e1f598f5a1b1c8e65e3e4a117a9104396bdaeae9166f5bce156",
+      "patch": "patches/043-prompt_goal_planner.py.patch",
+      "patch_bytes": 2092,
+      "patch_sha256": "81737db03de3a7114a03bfffe9dbcfa13d56bdfae9118ba0051351611adcd2ca",
+      "path": "ipfs_accelerate_py/agent_supervisor/prompt/prompt_goal_planner.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/prompt/prompt_goal_planner.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "5a3011a5448e4ce2cc160e95c8ff4fe7605dcf95",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "4d58cd6fdd20a01ff9662099c1999e75a51fb799",
+      "candidate_bytes": 33133,
+      "candidate_sha256": "b279a9c2a0eebe51fe0ba1c45c31b7e0774ad5bc33f3e19c88ce2b573cc21759",
+      "patch": "patches/044-provider_fallback_runner.py.patch",
+      "patch_bytes": 1345,
+      "patch_sha256": "0d1b51eec27b413692c36999d4a4d5b91956425be8260967b652df3f2d1158c1",
+      "path": "ipfs_accelerate_py/agent_supervisor/provider_fallback_runner.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/provider_fallback_runner.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "8ffa247bd6fe830f3f48f2d7faca91535b6a4a7a",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "87728b2810fa7d45130f780184c0452fd97483e0",
+      "candidate_bytes": 266270,
+      "candidate_sha256": "3d6ee7a62a44000d36865208a54bbaf71138305819fd8b2786994b147327c0bf",
+      "patch": "patches/045-configured_board_scheduler.py.patch",
+      "patch_bytes": 903,
+      "patch_sha256": "c59706c2d084f5c70896200ff9cb1197f42425cf8cb6a761382778f76825f344",
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/configured_board_scheduler.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/runtime/configured_board_scheduler.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "97a114a63e98fa602a3f6c50bbe6622ef6f0af79",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "ed895a64f953f8be68a4520b55beee93b5c4e1a1",
+      "candidate_bytes": 646924,
+      "candidate_sha256": "0399cf958b8316bb14bd6799d70d23ad0e15167018ab9d1af7180423af25edc1",
+      "patch": "patches/046-grok_cli_runner.py.patch",
+      "patch_bytes": 1096,
+      "patch_sha256": "645c4a062d0aeaa9cf08b2568be851027c5ad42f95b917b81cbd9e486047e8f4",
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/grok_cli_runner.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/runtime/grok_cli_runner.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "1c113484b73f089cf6fff08c7a54fcf6acf6c8af",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "605739f991e324db7568629877f6bb940a2e22e0",
+      "candidate_bytes": 3511227,
+      "candidate_sha256": "593a4ca97ccaf081325348487ef64fe29b3fa7cc7896cd739cde57c97f28ad03",
+      "patch": "patches/047-implementation_daemon.py.patch",
+      "patch_bytes": 3264,
+      "patch_sha256": "b992727f0ab374e097f3bad26db7ee6226240ac909d1142ae60da2ed43d9ce86",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "32a52445ecb3eee582869b742ff920f2cc9a9e8e",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "9e0148ec52dc8db08148916c55511726e1da7822",
+      "candidate_bytes": 48416,
+      "candidate_sha256": "c1a2e59a55a0e0f9ae451215a1d00f3373b89f4bf21c007e8ae0112491a20b0e",
+      "patch": "patches/048-llm.py.patch",
+      "patch_bytes": 5453,
+      "patch_sha256": "ece7b0ed898c48ae768edf7347e69118c20fa97cbbe747b97274c73e0b25bf9e",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/llm.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/todo_daemon/llm.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "3b96079356f505dd4607f80a103e735c105b955d",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "57de35fa13deeb19551e70d8890c12956596cfe7",
+      "candidate_bytes": 1229,
+      "candidate_sha256": "3023ad3e19f9479a0c340c40dcb2f236a6f2ab0171c01829e90d46d04b059bf8",
+      "patch": "patches/049-llm_defaults.py.patch",
+      "patch_bytes": 1301,
+      "patch_sha256": "3644c99d26ff32e3bed8c1878503044a445f8bdfdaac0599ba3bffa7b785fcd7",
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/llm_defaults.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/todo_daemon/llm_defaults.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "c4e02c06b073899bc024570db0f6e379b72b204e",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "27e0cd1b80fc5241304895b74133ad0337a0233d",
+      "candidate_bytes": 670959,
+      "candidate_sha256": "aed64a735aff8fd4e852525657bf0306760422088bc987d5240163152ff02c87",
+      "patch": "patches/050-prompt_v3_convergence.py.patch",
+      "patch_bytes": 667,
+      "patch_sha256": "b6bcefbaa10e5da859699020a96753e68466c76da379d3fad2a5d327eb303406",
+      "path": "ipfs_accelerate_py/agent_supervisor/validation/prompt_v3_convergence.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/agent_supervisor/validation/prompt_v3_convergence.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "4594f7164a14828d9e6889f126cb2eaf248580cf",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "60b88c9befe8d6ae66eeabc54f3684993c4cbd37",
+      "candidate_bytes": 600911,
+      "candidate_sha256": "6e2087735b481ad240f17d66f937449e1265000fb6b382b621333208e54d3713",
+      "patch": "patches/051-llm_router.py.patch",
+      "patch_bytes": 3218,
+      "patch_sha256": "7c72fbf1016a5f77f7a6b96801f7135e6115c3fcbd15a7ea0454baf21a509371",
+      "path": "ipfs_accelerate_py/llm_router.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/ipfs_accelerate_py/llm_router.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "d7019c4cb0e610e8f780ab9754a18161a1e827a9",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "67df81c2fc80b0b585a20033f931e18ce2462206",
+      "candidate_bytes": 404629,
+      "candidate_sha256": "19d30a2a3d0d585a4d59d393d816cf534fe814e12d5de28f7900bca9e4872a69",
+      "patch": "patches/052-test_agent_supervisor_configured_board_scheduler.py.patch",
+      "patch_bytes": 653,
+      "patch_sha256": "cc115e08b64f5cde294633f90371460b194b2fad5525715c980f033d573e2a83",
+      "path": "test/api/test_agent_supervisor_configured_board_scheduler.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_agent_supervisor_configured_board_scheduler.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "fbc9784aa45730a8551101c2bc8d39651d0b23c2",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "9d454eebfe939ed96831bf61b0e69b0115a61413",
+      "candidate_bytes": 7381,
+      "candidate_sha256": "c82608b6115ee2701db78c9f53d22b52f648a0eacc021b126c9bae9e26d54940",
+      "patch": "patches/053-test_agent_supervisor_explicit_grok_only.py.patch",
+      "patch_bytes": 1976,
+      "patch_sha256": "71ba86de2cea50561ff9c6021fc5784bd3a6668760e899c6749a51d8a79cd9cf",
+      "path": "test/api/test_agent_supervisor_explicit_grok_only.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_agent_supervisor_explicit_grok_only.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "7c45643bf0082f253d40c6541b22c13568bd8d32",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "872f39ee7ad4cccb71a8d2a332a8f73d63cdd2db",
+      "candidate_bytes": 43542,
+      "candidate_sha256": "2d1bfd105d268b1ce9f45c15fd34f10dc7ea97f65d062a831d5e337017c8a437",
+      "patch": "patches/054-test_agent_supervisor_fleet_install.py.patch",
+      "patch_bytes": 1075,
+      "patch_sha256": "3e99600b24e349deb6ba77e9d0f7760ed161f8d979c95ef522fd3ce5fb8e1422",
+      "path": "test/api/test_agent_supervisor_fleet_install.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_agent_supervisor_fleet_install.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "7f8915f2a579541f8bcfecb27429c23de0c79cfe",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "04af5183daf0ba5fd8f8a221f1d44b990ee244db",
+      "candidate_bytes": 9619,
+      "candidate_sha256": "c151b57a17467435928a60406915d5a6c66ad404e74821ddd25230fc0adb557d",
+      "patch": "patches/055-test_agent_supervisor_fleet_provider_route_contract.py.patch",
+      "patch_bytes": 1563,
+      "patch_sha256": "f391639d8cbe275a0dd3c6a881ca57987f3605747b3753689f3b0432fb735516",
+      "path": "test/api/test_agent_supervisor_fleet_provider_route_contract.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_agent_supervisor_fleet_provider_route_contract.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "b46c76d563dbcb0aa2b68798f6a8662350719999",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "462c5e528ae0b3fc16437687e4b9423cbcfc1bc7",
+      "candidate_bytes": 217862,
+      "candidate_sha256": "931dfc9ebfd94c647aca58674383c7dd7ab65841110b15ba68c14102ba1720e8",
+      "patch": "patches/056-test_agent_supervisor_fleet_repair.py.patch",
+      "patch_bytes": 2883,
+      "patch_sha256": "326fc3dad620921b0cc4a481372e70864ca8450835919c43ab21fe13a1f8a353",
+      "path": "test/api/test_agent_supervisor_fleet_repair.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_agent_supervisor_fleet_repair.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "72121bf9f12468c496700375e808b65d0c6fa22b",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "da9836c3c357e09101fc6e0b687e353435e88f4b",
+      "candidate_bytes": 21849,
+      "candidate_sha256": "50f08ac3345229f1290ac090ecb6275c63b50ded1220c221bc4dba17a9438763",
+      "patch": "patches/057-test_agent_supervisor_todo_llm.py.patch",
+      "patch_bytes": 4453,
+      "patch_sha256": "7e56fb5c9c5839c5e6c433380fad1c5a98a00ef0fbef12c5a05c52cd3583ff77",
+      "path": "test/api/test_agent_supervisor_todo_llm.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_agent_supervisor_todo_llm.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "0036b3c6702250087d64fd739b6a067d98a2f126",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "7e7b362846ef29e57a25aa8087fca0f78fbbaaa9",
+      "candidate_bytes": 1864,
+      "candidate_sha256": "10a561af6ac3dc621edb3d2930edbce8eba4b2b28603c005a5772d53bdfb4601",
+      "patch": "patches/058-test_current_model_recovery_provenance.py.patch",
+      "patch_bytes": 903,
+      "patch_sha256": "ff863a0fe8d7a0cb672547cb2bd821799d04fdd992dafb24aeeec5c08cee93b7",
+      "path": "test/api/test_current_model_recovery_provenance.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_current_model_recovery_provenance.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "d2fb9e47d6d42a406e9097325f8889f17021a656",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "b284152fda859be9d27ecf1bb39c9be3b1f9eabd",
+      "candidate_bytes": 3074,
+      "candidate_sha256": "efd90bf32fb0483ce70baac35f108a4338d60a8251a2cc893a9ae94862c07e12",
+      "patch": "patches/059-test_current_supervisor_model_authority.py.patch",
+      "patch_bytes": 1341,
+      "patch_sha256": "f1bfa29f321ef3979ffbce335dd6eff56dd568f9bf21f28e3a495cc6a57c91f8",
+      "path": "test/api/test_current_supervisor_model_authority.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_current_supervisor_model_authority.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "65b6f31a3af20166cdb9c02cd0a3d2c75530579c",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "f46a005391c683b3548cad2d8cf8f788f3d85c92",
+      "candidate_bytes": 5058,
+      "candidate_sha256": "dec5bb050d74e71b0579005986207de2d868fdd133b73e793a780240e5973b32",
+      "patch": "patches/060-test_supervisor_current_model_route.py.patch",
+      "patch_bytes": 3088,
+      "patch_sha256": "f7f081cfea0757ccd5cd31743dba22cd52069f885d55b9fc57a2d741b77575fd",
+      "path": "test/api/test_supervisor_current_model_route.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_supervisor_current_model_route.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "7fe53704139d9cc2e3c1062b0ceef62b5ee81c29",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "c6a05212ba798adeb39bfc4731b3732a9591a18c",
+      "candidate_bytes": 7511,
+      "candidate_sha256": "adfc519178546c2d68ffe7f3af7c250246e5c565fd3f620cf1c740d1bb545e63",
+      "patch": "patches/061-test_supervisor_retained_donor_scopes.py.patch",
+      "patch_bytes": 566,
+      "patch_sha256": "afca9282225011781acc03c1ef480cb010d6ebe82fcbc44cc3a5c121a1abbf68",
+      "path": "test/api/test_supervisor_retained_donor_scopes.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_supervisor_retained_donor_scopes.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "3ae285e9a3754c3837abeb79c06beb89b6078c81",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "84f0fa3b91632a42130605361a1e5a5e7a5cf8b3",
+      "candidate_bytes": 38778,
+      "candidate_sha256": "b59b557c877c17c1932c87fb3e3773a19eb1866945fcb78464fcd961401a4f02",
+      "patch": "patches/062-test_terminal_cleanup_observer.py.patch",
+      "patch_bytes": 1163,
+      "patch_sha256": "5c390ea2dce6dcdda34b46126e4f53676b2259cbf4e3a8b179ad4b36947929da",
+      "path": "test/api/test_terminal_cleanup_observer.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/api/test_terminal_cleanup_observer.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    },
+    {
+      "baseline_blob": "29658cc6ca02d0dcdb7bede1e9be3b1268dab929",
+      "baseline_commit": "759351a5cfeae1fc27af09d66378b54bb2cd7829",
+      "candidate_blob": "a7613dfa641805f9ed5f311a99c77e2bcf9164ba",
+      "candidate_bytes": 12231,
+      "candidate_sha256": "da745d8423a916d27163f77bc29e518fe56215ec2c413adcdfb8fe91a53cf119",
+      "patch": "patches/063-test_intelligence_index.py.patch",
+      "patch_bytes": 1019,
+      "patch_sha256": "58cc7e59d9c7d445b2f3a4866849ec51f20c135c783429e12bc6268aa97b6c24",
+      "path": "test/test_intelligence_index.py",
+      "reconstruction_verified": true,
+      "scope": "pending-durable-cas-grok-checkout",
+      "source_path": "/home/barberb/lift_coding/workspace/power-loss-recovery-20261216/durable-cas-integration-flQoZIDl/accelerate/test/test_intelligence_index.py",
+      "status": "preserved_candidate_not_activated_or_newly_qualified"
+    }
+  ],
+  "historical_branches": [
+    {
+      "base": "0accae9f4dc77c769893bb9980bcf5ffb58d9367",
+      "excluded_evidence": [],
+      "head": "04fbb09b4a8b34e77d11bd8da6642e0978baa02c",
+      "numstat": [
+        "9\t9\tdocs/architecture/proof_grounded_ir_learning.todo.md",
+        "2147\t0\tdocs/architecture/proof_grounded_ir_learning/inventory/supervisor.json",
+        "15\t2\tipfs_accelerate_py/agent_supervisor/merge/lease_coordination.py",
+        "4\t2\ttest/api/test_agent_supervisor_formal_verification_capabilities.py"
+      ],
+      "patch": "patches/history-archive__pgir-authority-20260817.patch",
+      "patch_bytes": 111850,
+      "patch_sha256": "7954d7848df0bd793c04b3e0765b7ba3bad7533730e730b055e8540e892d9de9",
+      "paths": 4,
+      "raw_history_merged": false,
+      "reason": "Historical source changes preserved as nonactive patches; raw parents contain private/generated history or were superseded by reviewed integration.",
+      "reconstruction_verified": true,
+      "ref": "archive/pgir-authority-20260817",
+      "scope": [
+        "ipfs_accelerate_py",
+        "test",
+        "tests",
+        "scripts",
+        "config",
+        "pyproject.toml",
+        "README.md",
+        "docs",
+        ":(exclude)**/*.xml",
+        ":(exclude)docs/agent_supervisor/evidence/**",
+        ":(exclude)**/junit*"
+      ]
+    },
+    {
+      "base": "f2d66f7500ee44eb146ce953eae278a589e2d8af",
+      "excluded_evidence": [
+        {
+          "bytes": 55841,
+          "git_blob": "e640da1fb12d080077a48b02bd6a7c70c4a48dc1",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/continuation-archive-router-kernel-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "71cd22366d94cd64821d94cdb183a6d5ed8a6d05ed38f45219191754a20171fa"
+        },
+        {
+          "bytes": 4022,
+          "git_blob": "91de265e3eec625f4f1131df1d4920a29d9d73e2",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/continuation-preparation-custody-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "b06fe5a4bd5ab3e34f97bb273c2814283abc714767cffe32c82502e1bd83d8e3"
+        },
+        {
+          "bytes": 1027,
+          "git_blob": "a4e5d7e32930fbb7f9df9f28bd0e95957b8da951",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/continuation-worker-pipeline-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "7135a7b811c2af73f130f0755050ced852d13923e97058613088739b3bdaa7f9"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1288,
+          "git_blob": "3b0fb100ffcd6c73b6b7be73eea33571e6d91636",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "7d8475e5b815633d6426f0f48173f244adc6ccb0cef591a9cce8d3fe86f1155c"
+        },
+        {
+          "bytes": 10550,
+          "git_blob": "a7f5c32ac5c0d4367f5832b38487dd406011b1ed",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "662c39428e2dfa1a858a285846887cdeff4602b3bf0517e84dce7cf2956f9fc7"
+        },
+        {
+          "bytes": 5543,
+          "git_blob": "a8dde401033bee8d663955b02c018d27aaf94ef7",
+          "path": "docs/agent_supervisor/evidence/native-candidate-continuation-20261016/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "a40367c9a32535673edeb965df6ca570aaa637cc284615ca6172641baedef008"
+        },
+        {
+          "bytes": 1032,
+          "git_blob": "29f06afae27985ad6603262a2158335bec567d3e",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-cancellation-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "895de79bcb4666194bce7dbf75894dec47878707b1c36900ba6c9fc1567fe097"
+        },
+        {
+          "bytes": 5052,
+          "git_blob": "c11d89c79c146fbb65a82550c52608d065853437",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-gate-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "ba6d9b67904e31c6c0f4c7b716c17f469f3cff3aebe27f36fcac76046880b3f4"
+        },
+        {
+          "bytes": 843,
+          "git_blob": "3729082887c7b014b1f597b869a612c3cabbe6b5",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-isolation-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "e30bd96b057bf08d7b00ca64a46fa2c65fde75058810a525906d9ef363758df1"
+        },
+        {
+          "bytes": 2076,
+          "git_blob": "9f276d2a7f0c3a3865b15abd9e5c3f4fbfcf826a",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-launcher-e2e-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "a4f70cf2f920cd085cf2dfd0471b3ad83d9683090da2a98e820663b44e7e2563"
+        },
+        {
+          "bytes": 1059,
+          "git_blob": "8c1747fc3dc8ab869a87afd069271d91ee3c6fcb",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-recovery-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "a211919757759b6c92c123c469e8544a0eff91b5be2d2f8c283f3506b13869df"
+        },
+        {
+          "bytes": 70137,
+          "git_blob": "bd216b4fd12e770183087f82bc6b312f5e27c910",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-router-archive-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d3b0b4c2d28727d200b9a4e1275991c3fcf8a372844fc8f144dd66cf2f5b7525"
+        },
+        {
+          "bytes": 3793,
+          "git_blob": "d9813046a01925a9f549871674230cdf55845aa2",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-unit-v03.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "95437ff45abffd094c8de0412ae222c57b473dde4c3d04eabe487e088adcf64d"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1271,
+          "git_blob": "94cb1202d39394c314e72db83ac4e20ec09a977c",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "9c7e86c4b4d8bed0d403e983a348a8bfdcb7c45aa8d16942723d74e8ca813b8b"
+        },
+        {
+          "bytes": 22797,
+          "git_blob": "8df8d3413700c173292ed8668d3ceedc848731e0",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "44c04012d3b37012096cf34db90f2add1c5e7cd1ddd99bfb1c9344f8a13c2bf0"
+        },
+        {
+          "bytes": 6997,
+          "git_blob": "a604d0b49a64f49529ace3383edda56ae0ddc195",
+          "path": "docs/agent_supervisor/evidence/native-candidate-resources-20261015/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "8d2b4b086bad2e195f85787d682f06416f12de23ac17f28b71beac28258de82d"
+        },
+        {
+          "bytes": 56533,
+          "git_blob": "7de0f5c9fd3e3fa24c47d8b586ea7837c168a942",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-archive-router-kernel-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "6d4d31039fbe06529bc30c7bc7e82f1dbc1f2f229e88ea9a3f41407c8f6b3ade"
+        },
+        {
+          "bytes": 4022,
+          "git_blob": "56e79ab8376ce4f6d6f263b4c8284aeb6d1b79f5",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-continuation-custody-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d6c51578b3328144a621801b03bdb220e3b718086193e50cfa3079f21d43fbc0"
+        },
+        {
+          "bytes": 1026,
+          "git_blob": "64ebba8cab19fc1e4c0d3d261c9e656df74956d0",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-continuation-worker-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "3464bed24728cf645608e34ddd006026305bed4e1282d341d21fc8c08fa894aa"
+        },
+        {
+          "bytes": 2695,
+          "git_blob": "d7fc9e0b3bf1db9294d0bb9daab3c35e7d781d6d",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-custody-binding-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "f926ab83243fb87cb1a4161382d97cc1df50216741014c6006474490087130e9"
+        },
+        {
+          "bytes": 5052,
+          "git_blob": "09818646b2da5673c7ce7161bce9c5cf93835132",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-native-gate-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "04f4837128341bc99cc191a27d62b23aff12ba3bda9fe9ec3dd4f60859b367ff"
+        },
+        {
+          "bytes": 2233,
+          "git_blob": "9c227d97f546a33ab460f85b34ae3f3079f2d891",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-pipeline-capture-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "4cf212cfbb49de20c99bd2cdfb15bbb47e258d5b4b56637339bac309784ef068"
+        },
+        {
+          "bytes": 5068,
+          "git_blob": "efca01653385ed308566408d482553680653dc3e",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-strict-allocation-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "0a9bff08a95c38d1eb6eef85b26a136e463aacc1c12ff98b9b67b2a3c543b789"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1309,
+          "git_blob": "a967983a11c72efedb34aa73aa09b1a3bf06d007",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "f7a5254f16211ac5df58d2843ed55cc641b25e5950884663a7afdcabf415e14a"
+        },
+        {
+          "bytes": 21689,
+          "git_blob": "43ab282aef0bff5e85f3ef7dc9f71c7c6565f1a7",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "9217bd15d4069435e756f3287e2ad771b22db42abe89d07a5a658202b7af4b28"
+        },
+        {
+          "bytes": 1470,
+          "git_blob": "6b2f47db7a463ec8f8ae3c14d6e1daf730381b7b",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins-before-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "a1d98298dc8e2d14cc1d067be9f125e682a1c9463bc6cdff9112bb82e6599548"
+        },
+        {
+          "bytes": 1638,
+          "git_blob": "a74f92cbcb7316c2b0bf8bd21563ad5327271d84",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins-final-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "2633fd3b4ff5be4d79a57104da34ff40620e6c0e247f9fd1200448637c1c1615"
+        },
+        {
+          "bytes": 1638,
+          "git_blob": "0f143c114fc6fddd0731f2b5bc35e44baca70df5",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins-final-review.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "39eba2e48ac67ec7b7ae646bf6dfc027b45c2662ec36e3604a7a3b231b4184bf"
+        },
+        {
+          "bytes": 6557,
+          "git_blob": "125999710e5714b5d53125e51c5e9b72e95c3af9",
+          "path": "docs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d5be9d98e4bbd3c0e2eb59b8163c5e08be3596f15902355552d9849827ce158a"
+        },
+        {
+          "bytes": 1244,
+          "git_blob": "58e033abb74892bdf1b30bef12f530e5bfe15498",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-launcher-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "996a463dc541b323064f2a7ad4e7ede2cf4cc0ad750c6123e0240654f8d06d96"
+        },
+        {
+          "bytes": 705,
+          "git_blob": "678c235df49c295c5eead15e2a9007cea4c97ef4",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-native-router-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "4d6f75cd03f3e40fb28e69edd8bc91cc9fa37178bf06a6743aa481ae6a0a38b9"
+        },
+        {
+          "bytes": 287756,
+          "git_blob": "febe51dc6632e8eefed8b481bcb3717331a95331",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-owner-source-regressions-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "dba6b5f4c93c371bf455d0fe62d66113c041b73bacccc04580f3eb8b4244bb49"
+        },
+        {
+          "bytes": 33846,
+          "git_blob": "2a9f7f645199c489800a7c3993dcc032d93a5822",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-router-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "f360e9f5cd26258abd780a195e27616c90740166c2827ed07377d20e87d08c36"
+        },
+        {
+          "bytes": 49167,
+          "git_blob": "35a61850b0a254f1c99db79f25f8c4b060a6576b",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-stream-archive-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "7e49e5c19a331afb3a512bde860ebe76de292c97e5c6e39c61d27431b9c4236e"
+        },
+        {
+          "bytes": 10963,
+          "git_blob": "8442fe89672b2fe689e101c08d8a5b60d2545eb9",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-transport-monitor-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "8d807802774076003bfe56432eada0fe624c17c4b3b4cf499ce2816ab70f0341"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1292,
+          "git_blob": "01b102f180827e829a00d0c35366ca6ddc429630",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "82733ff99e6435a56cea46d06ae177ced01d7200943a7dfbdc0bc3d3645adb04"
+        },
+        {
+          "bytes": 15613,
+          "git_blob": "37ed0cbf33442b315c848dc564c34d5483ca9c6e",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "8f024225356b549b8e044460596b6fcd5d762ac71a0b14e9ccc7891eec422f70"
+        },
+        {
+          "bytes": 8595,
+          "git_blob": "cbc8590305f53d040260881e29bd12525a605ba4",
+          "path": "docs/agent_supervisor/evidence/owner-provider-deadline-20261015/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "0a10ee265dade00bab55cf6fe01688036b9145a5cb85af7b474146d9bd630df8"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1304,
+          "git_blob": "930d64ca9bab58db22a4aa1dac799b50d75a869a",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "b655bb15525499a8d62e78c42e19822649b5fdb0da53a16901edf6a6286a65ae"
+        },
+        {
+          "bytes": 55423,
+          "git_blob": "ecc81fa5b1dde2b7f2469de08bce95cafe7b3375",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-archive-deployment-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "6388ec2f83d591b05d2a6c9fa9c6c3ac48fd022c89111e0c1ff307022a318cee"
+        },
+        {
+          "bytes": 7530,
+          "git_blob": "fc82cfae79a8d757ea368857a928f6da2acd3ac7",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-direct-wiring-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "8b21752e25d7dd6246a77ecca051a4bc53b6f2aedfd6ee13e40e808908ed39dd"
+        },
+        {
+          "bytes": 396,
+          "git_blob": "da36e115512b3f165d8bef5ac5044433d1d98ddd",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-native-continuation-v03.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "6dff9554d22c074388c1165403d360f4a0dae26b3354cecc82bcf0c29e480831"
+        },
+        {
+          "bytes": 4542,
+          "git_blob": "11c2caa5c48752390edf8fc03d29b80e1b56e602",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-original-deadline-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d18d927d42c0db65c9f7199eb064fe41403a3a548b0d8e9e6a5745e2da02a52a"
+        },
+        {
+          "bytes": 21666,
+          "git_blob": "24afad27c73ba55b08519227d4aa9b336485f917",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "4db2ede5648bb7735dbd37293958fc0277103168d83c312b701da69dd6894aab"
+        },
+        {
+          "bytes": 1472,
+          "git_blob": "43d2304941e5538b7421566baa8dc76d9d55bcb0",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-before-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "bf6ee5977fdf6789ddea27e0c6fdaa581113e99ee40e820683af4113e30ccf77"
+        },
+        {
+          "bytes": 1472,
+          "git_blob": "b5dbe00e5640dd7e8f3a42702be7374f2dc5cc28",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-final-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "a751e6af1f331c1f60837c65bd04bb1280272ee7c805048268e03135b31947bc"
+        },
+        {
+          "bytes": 1472,
+          "git_blob": "52f2df34b0b8dfb7278a2176a4b546dbc02b7ff7",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-final-review.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "573d03e63c5ded1b81b282ba36e913d93644948eb5c8650396c3d16d538e824d"
+        },
+        {
+          "bytes": 966,
+          "git_blob": "2df294c2434a200949f48ab30f3ca142da8c356a",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-wrapper-v01.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d5c428a08b9b63f5be29f896d5e666a186dc4d054204b09d5e8e34c6ca3ae1a2"
+        },
+        {
+          "bytes": 8350,
+          "git_blob": "df96ed6367104d49f4b1c0a6a736e77e1dba31bb",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "9acf73c0017065dfe848c8d763f7fcf0264c920e66f6aa9eadf46c1f5a154758"
+        },
+        {
+          "bytes": 578,
+          "git_blob": "4c5947ad081994a1abf87f7c61aed2afecdf9cea",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-basetemp-v02.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "826818064fd3e9d1b0bc551bf3c0e6f62871d5b70ec88d43e82693b5c80c665a"
+        },
+        {
+          "bytes": 357,
+          "git_blob": "cd396c2277c4c3b557edf7330e23ddb68fa43952",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-native-paths-v03.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "04b1d620f60956c8131291a6c46e09b26231401c82f35b8325eb6060411938b6"
+        },
+        {
+          "bytes": 191,
+          "git_blob": "734d3a17a956ca069b178ce5fb57e0dc7d3b193e",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-short-tmpdir-v02.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "12e60ac5953107a8d6a56ac79138d619483f28c2c589b3cf09733af28c01effd"
+        },
+        {
+          "bytes": 201,
+          "git_blob": "43b080c8f46a10d77422f772180e7f17d3cbf156",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-tmpdir.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "ccd07af7e778b7e3e0e06b2ecb57a972b4f6bdb92a6615f5418cf29cc0d2e432"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1384,
+          "git_blob": "b073c3a8e816b14e46c696bccb28b7bc75bd181f",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "1410f8054dc2c75b1a0d1fe215ddc5c1cdb607b239e382d4851953437bded11d"
+        },
+        {
+          "bytes": 265,
+          "git_blob": "ebdecd7b01a4e4d86e073c2762a9cf189366f526",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/host-worker-uid-availability.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "187faecfef50f85ef561c01fd713a05e2885d7a2a94e962c86514c2f3d73585d"
+        },
+        {
+          "bytes": 626,
+          "git_blob": "e33971e1ee46dccaa5d4bebd384b824675408866",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/pre-admission-failures.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "1fa18560a931873c605b824c173a6ba9675abf75e5a755c6478501b6d3c1c478"
+        },
+        {
+          "bytes": 15605,
+          "git_blob": "130fba6d1c8c5b6fac33647af5810bd6fa44a976",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "bccdb8103f2d3c1437c481ab411c2053e5f4df06052f3a92bfae644cff7b76ad"
+        },
+        {
+          "bytes": 1278,
+          "git_blob": "c03d71e078d7508e7ddc65392b9f6e16cb2be049",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/source-pins-final-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "f32f93dc8fcb8fada97dee5b88b982b7f328348cdefb380d0da217fd3ac19866"
+        },
+        {
+          "bytes": 12124,
+          "git_blob": "98329c6ba5eeab380f948d29438c7a7e90d054d3",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "e972eb53046f9bf4d332945a8cc0f2158aaca9dd254649ee1680c5f0702fa0f9"
+        },
+        {
+          "bytes": 59952,
+          "git_blob": "b53b85627f9cd18c5b57b3bab95b8734d4d35553",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/traversal-archive-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d5a73aef5c94e5126fbc5235ab94c40726fe4c17ba2f138e22c89562cdddf3dc"
+        },
+        {
+          "bytes": 6484,
+          "git_blob": "d1709a4358eed34938411814f91346bfd696222d",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/traversal-focused-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "ce51c4ba781d6d4953987f87c3b8f4ac460aea08fd217546431254f9073c0fdc"
+        },
+        {
+          "bytes": 7654,
+          "git_blob": "3c17ba8d582a094e65920e121ee5dabca2d8d8f3",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/traversal-wiring-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "6b1979926a8d85498ae22890694f6d788f52e0ded20f17366615012eaa98d55c"
+        },
+        {
+          "bytes": 1047,
+          "git_blob": "78e37b8ce9cf62ebbd8c1f0b792dd8ee706c13db",
+          "path": "docs/agent_supervisor/evidence/owner-worktree-traversal-20261016/validation-paths.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "c255a4e58aeed551cc03a926ac21e0c0a4274c5a4178117613bb03ccd024b972"
+        },
+        {
+          "bytes": 51121,
+          "git_blob": "c8c89c2d5400fcf2abc963701855437d7aa00ef8",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/creation-archive-provisioning-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "7a28e640f9f2c020de93cda8ab221dc0245a86b06231c5b7d6bdd8559df2acd4"
+        },
+        {
+          "bytes": 5061,
+          "git_blob": "5e20616cea0a81c1fb60a61c6bf9a22367deaa6b",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/creation-checkout-regression-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "d6a0afc18e7014a7bf0eebead954fef1dd4026689d0c826e4719081ffa06bafe"
+        },
+        {
+          "bytes": 3470,
+          "git_blob": "dbe5cb069f4c18a1852670e6b2bad7e14e1f04fc",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/creation-focused-v02.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "c001f135b8f32795ff5336b0a085fdfb66f0ad47054ce074fb0da6ca43eafe5d"
+        },
+        {
+          "bytes": 899,
+          "git_blob": "4b8d983e10e89ad8cc1f5914e4789d5a07a51f3b",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/creation-retention-pool-submodule-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "e49b424db5322cf37eed516c5e43aea814f305b795318af2e3abc86e73ddc7d8"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1388,
+          "git_blob": "417dce1b29ae154528ed1fed04d211f228a6fed0",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "973bc658b702cc46531bd3640ca824932d320482b75372b947fae7fb93d9dc6d"
+        },
+        {
+          "bytes": 639,
+          "git_blob": "5fed5833d571baa9948b45021e103b7addee0841",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/legacy-import-base-verification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "e114214110fa7acf3d5d225393e9458df59e075d813908931d5db6e23bf07e0c"
+        },
+        {
+          "bytes": 19569,
+          "git_blob": "cf1f62e46fe520e2b3f9b3adb4d827055d3d5c66",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "afc689a2915ced18ef34d10c5118e5ee42abe9eeafc0d8d7adf303444815f655"
+        },
+        {
+          "bytes": 521,
+          "git_blob": "a1c92520d03886b2c40fc9e79ef43610155ea436",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/source-pins-before-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "8709ffef9f66bee99e56393fe9faed4061928c2e17569c86d1049d21015e7b91"
+        },
+        {
+          "bytes": 521,
+          "git_blob": "5e1a03e6eed4fce07a35737c211e8317efc6293d",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/source-pins-final-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "b48ed41fe3f3e0e17d815c36f6428a49c0fa16d6a5be1c84ae6c81b5520d966f"
+        },
+        {
+          "bytes": 11126,
+          "git_blob": "749b55b6ee6fd760e21bca173b3c4d155b4d07cc",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "dcd64193678fade13a38b54a0dda965771fe5900930eef6423bdecd688cea285"
+        },
+        {
+          "bytes": 952,
+          "git_blob": "dd4c84be3285963fe02f4d6755f081c307695e95",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/validation-paths-v02.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "e0e0bc5ad21cf97d31ae9fd5296b876fcdc1f65bcfbbd1584e40e6e715caa234"
+        },
+        {
+          "bytes": 369,
+          "git_blob": "466fff2beb7f17355b39093a3c03019d6db089ce",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/validation-paths.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "905dfcc16476dc5ca77f1759048b298d7722833603242914aa436907e2effe35"
+        },
+        {
+          "bytes": 312,
+          "git_blob": "da631ab46a43b07a2ad154f99e04f64b0cd4114b",
+          "path": "docs/agent_supervisor/evidence/protected-git-creation-20261016/validation-retention-paths.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "be26fdf13aebe4e6b6fa2ead018748cbcf8a5ade444084bd320c20e3ba610064"
+        },
+        {
+          "bytes": 437,
+          "git_blob": "8c53d660db463694c6ba710105c7e76b256958b1",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/environment.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "fadecb209b9ed3e7e5bb6d19f03b8b6b1510f95b4f745e1ffa512638890102ff"
+        },
+        {
+          "bytes": 1376,
+          "git_blob": "e6f848ae10da17966af84c95d4adef7ba8970647",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/harness-adoption.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "5f1d7698f4aa34c4df5c9b9de7b753b7ba726405fcec31552bf87629a0087d0f"
+        },
+        {
+          "bytes": 51798,
+          "git_blob": "dcef9821589bf15e8e14f11fdfaa021529d99db5",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/parent-archive-regression-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "147272473fefc317462cb26ff1ca535798536a70c3ca5abfbfa01cd906ee6eeb"
+        },
+        {
+          "bytes": 5588,
+          "git_blob": "b70a7371df657a4902fe8445ac66a609c34bb1d1",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/parent-focused-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "0c0d3938693256a236168818779dec6f7d6b870e100b45c0bc85cc8f201b748f"
+        },
+        {
+          "bytes": 9098,
+          "git_blob": "a09dbb5e0708d417f3ec1bead2940cf51634207e",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/parent-git-integration-v01.junit.xml",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "cd38fc3ca6b18951913acf852e2354e8e14934c9e8fe23145f7f7a0d3b14a350"
+        },
+        {
+          "bytes": 13412,
+          "git_blob": "7e6ba2c4fc4e1c68aff737d2e087c9ce16658d35",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "919220cd46628626d8493a659abe619d34b4ac39b495ad015e139b1df240487c"
+        },
+        {
+          "bytes": 1236,
+          "git_blob": "91b4986cb77c6c209a58e234cf64f7f691927f38",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/source-pins-final-qualification.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "2f5b64a9f31710597e91e20f9f72b9dacf33f198c64143fccd888a307447fd60"
+        },
+        {
+          "bytes": 11482,
+          "git_blob": "f4af3fdfec8ace40235c8397ae999d05d67b8539",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/source-pins.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "f3e7748d7f4c65998edfbf4394e6a56920254fc7745a0a24e56472764a6e08a9"
+        },
+        {
+          "bytes": 797,
+          "git_blob": "bc91f43de7aa668cf52f26cd3101ad3045ab5314",
+          "path": "docs/agent_supervisor/evidence/protected-parent-creation-20261016/validation-paths.json",
+          "reason": "Raw historical test/evidence output is excluded from source publication; log material triggered GitHub credential protection.",
+          "sha256": "4175babad0b7833d06782c020f3d55768b422d363dd51d4c9ee59c02b04efbce"
+        }
+      ],
+      "head": "d065233b1ed4f5f8ba9fa9bfb1a7d872240b3791",
+      "numstat": [
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/continuation-archive-router-kernel-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/continuation-preparation-custody-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/continuation-worker-pipeline-v01.junit.xml",
+        "10\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/environment.json",
+        "26\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/harness-adoption.json",
+        "229\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/qualification.json",
+        "132\t0\tdocs/agent_supervisor/evidence/native-candidate-continuation-20261016/source-pins.json",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-cancellation-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-gate-regression-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-isolation-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-launcher-e2e-regression-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-recovery-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-router-archive-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/candidate-resource-unit-v03.junit.xml",
+        "10\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/environment.json",
+        "25\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/harness-adoption.json",
+        "597\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/qualification.json",
+        "172\t0\tdocs/agent_supervisor/evidence/native-candidate-resources-20261015/source-pins.json",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-archive-router-kernel-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-continuation-custody-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-continuation-worker-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-custody-binding-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-native-gate-regression-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-pipeline-capture-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/delegated-strict-allocation-regression-v01.junit.xml",
+        "10\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/environment.json",
+        "26\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/harness-adoption.json",
+        "526\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/qualification.json",
+        "34\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins-before-qualification.json",
+        "38\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins-final-qualification.json",
+        "38\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins-final-review.json",
+        "157\t0\tdocs/agent_supervisor/evidence/native-delegated-allocation-20261016/source-pins.json",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-launcher-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-native-router-regression-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-owner-source-regressions-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-router-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-stream-archive-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/deadline-transport-monitor-v01.junit.xml",
+        "10\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/environment.json",
+        "26\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/harness-adoption.json",
+        "366\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/qualification.json",
+        "207\t0\tdocs/agent_supervisor/evidence/owner-provider-deadline-20261015/source-pins.json",
+        "10\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/environment.json",
+        "26\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/harness-adoption.json",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-archive-deployment-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-direct-wiring-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-native-continuation-v03.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/provisioning-original-deadline-v01.junit.xml",
+        "467\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/qualification.json",
+        "34\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-before-qualification.json",
+        "34\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-final-qualification.json",
+        "34\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-final-review.json",
+        "22\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins-wrapper-v01.json",
+        "197\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/source-pins.json",
+        "12\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-basetemp-v02.json",
+        "7\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-native-paths-v03.json",
+        "6\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-short-tmpdir-v02.json",
+        "6\t0\tdocs/agent_supervisor/evidence/owner-worktree-provisioning-20261016/validation-tmpdir.json",
+        "10\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/environment.json",
+        "27\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/harness-adoption.json",
+        "11\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/host-worker-uid-availability.json",
+        "15\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/pre-admission-failures.json",
+        "310\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/qualification.json",
+        "30\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/source-pins-final-qualification.json",
+        "287\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/source-pins.json",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/traversal-archive-regression-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/traversal-focused-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/traversal-wiring-v01.junit.xml",
+        "20\t0\tdocs/agent_supervisor/evidence/owner-worktree-traversal-20261016/validation-paths.json",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/creation-archive-provisioning-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/creation-checkout-regression-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/creation-focused-v02.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/creation-retention-pool-submodule-v01.junit.xml",
+        "10\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/environment.json",
+        "27\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/harness-adoption.json",
+        "17\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/legacy-import-base-verification.json",
+        "448\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/qualification.json",
+        "14\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/source-pins-before-qualification.json",
+        "14\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/source-pins-final-qualification.json",
+        "262\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/source-pins.json",
+        "19\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/validation-paths-v02.json",
+        "11\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/validation-paths.json",
+        "7\t0\tdocs/agent_supervisor/evidence/protected-git-creation-20261016/validation-retention-paths.json",
+        "10\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/environment.json",
+        "27\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/harness-adoption.json",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/parent-archive-regression-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/parent-focused-v01.junit.xml",
+        "1\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/parent-git-integration-v01.junit.xml",
+        "264\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/qualification.json",
+        "30\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/source-pins-final-qualification.json",
+        "272\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/source-pins.json",
+        "19\t0\tdocs/agent_supervisor/evidence/protected-parent-creation-20261016/validation-paths.json",
+        "385\t0\tdocs/agent_supervisor/terminal_token_metadata_plan.md",
+        "80\t11\tipfs_accelerate_py/agent_supervisor/runtime/current_source_worktree_allocation.py",
+        "436\t0\tipfs_accelerate_py/agent_supervisor/runtime/native_candidate_continuation.py",
+        "72\t19\tipfs_accelerate_py/agent_supervisor/runtime/native_candidate_round_admission.py",
+        "773\t0\tipfs_accelerate_py/agent_supervisor/runtime/native_candidate_round_resources.py",
+        "40\t2\tipfs_accelerate_py/agent_supervisor/runtime/native_candidate_round_worker.py",
+        "276\t0\tipfs_accelerate_py/agent_supervisor/runtime/native_writable_allocation.py",
+        "297\t0\tipfs_accelerate_py/agent_supervisor/runtime/owner_provider_deadline.py",
+        "240\t0\tipfs_accelerate_py/agent_supervisor/runtime/owner_worktree_parent.py",
+        "306\t0\tipfs_accelerate_py/agent_supervisor/runtime/owner_worktree_traversal.py",
+        "456\t0\tipfs_accelerate_py/agent_supervisor/runtime/owner_writable_worktree.py",
+        "18\t0\tipfs_accelerate_py/agent_supervisor/runtime/router_implementation_runner.py",
+        "7\t1\tipfs_accelerate_py/agent_supervisor/runtime/source_formalization_context.py",
+        "28\t2\tipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+        "30\t0\tipfs_accelerate_py/agent_supervisor/todo_daemon/supervisor_runtime.py",
+        "121\t0\ttest/api/candidate_resource_test_support.py",
+        "76\t0\ttest/api/test_candidate_resource_descriptor_isolation.py",
+        "329\t0\ttest/api/test_candidate_resource_pipeline.py",
+        "442\t0\ttest/api/test_native_candidate_continuation.py",
+        "7\t1\ttest/api/test_native_candidate_round_admission.py",
+        "230\t0\ttest/api/test_native_candidate_round_resources.py",
+        "343\t0\ttest/api/test_native_delegated_allocation.py",
+        "250\t0\ttest/api/test_owner_provider_deadline.py",
+        "127\t0\ttest/api/test_owner_provider_deadline_launcher.py",
+        "411\t0\ttest/api/test_owner_worktree_parent.py",
+        "449\t0\ttest/api/test_owner_worktree_traversal.py",
+        "504\t0\ttest/api/test_owner_writable_worktree.py",
+        "315\t0\ttest/api/test_protected_git_worktree_creation.py",
+        "230\t0\ttest/api/test_router_owner_provider_deadline.py"
+      ],
+      "patch": "patches/history-codex__candidate-owner-continuation-20261015.patch",
+      "patch_bytes": 415378,
+      "patch_sha256": "31bcf2185789962557311f277a57c8708e4d00354ea0e28122f331ea1ea80780",
+      "paths": 121,
+      "raw_history_merged": false,
+      "reason": "Historical source changes preserved as nonactive patches; raw parents contain private/generated history or were superseded by reviewed integration.",
+      "reconstruction_verified": true,
+      "ref": "codex/candidate-owner-continuation-20261015",
+      "scope": [
+        "ipfs_accelerate_py",
+        "test",
+        "tests",
+        "scripts",
+        "config",
+        "pyproject.toml",
+        "README.md",
+        "docs",
+        ":(exclude)**/*.xml",
+        ":(exclude)docs/agent_supervisor/evidence/**",
+        ":(exclude)**/junit*"
+      ]
+    },
+    {
+      "base": "17251da322e53aeff4d7af92bb814897907e333d",
+      "excluded_evidence": [],
+      "head": "49569f1f2a9aa233e532e92c27f74ba5c004fd48",
+      "numstat": [
+        "1\t0\tdocs/agent-supervisor/rescue/pgir-030-attempt-2-seed-recovery.md",
+        "1\t0\tdocs/agent-supervisor/rescue/pgir-030-attempt-3-seed-recovery.md",
+        "75\t0\tdocs/agent_supervisor/codebase_4096_cuda_bitwise_qualification.md",
+        "54\t0\tdocs/agent_supervisor/codebase_formula_guard_coordinator_qualification.md",
+        "38\t0\tdocs/agent_supervisor/codebase_ir_input_guard_candidate_qualification.md",
+        "40\t0\tdocs/agent_supervisor/codebase_ir_lease_cadence_qualification.md",
+        "38\t0\tdocs/agent_supervisor/codebase_ir_span_inference_candidates_qualification.md",
+        "87\t0\tdocs/agent_supervisor/codebase_multi_head_bitwise_workload_qualification.md",
+        "38\t0\tdocs/agent_supervisor/codebase_multi_head_guard_cost_profiling.md",
+        "51\t0\tdocs/agent_supervisor/finite_proof_query_admission_failure_custody_qualification.md",
+        "184\t0\tdocs/agent_supervisor/finite_proof_query_post_birth_controls_and_host_expiry_qualification.md",
+        "95\t0\tdocs/agent_supervisor/terminal_codebase_ir_analysis_consumer_qualification.md",
+        "120\t0\tdocs/agent_supervisor/terminal_codebase_ir_expanded_transfer_qualification.md",
+        "41\t0\tdocs/agent_supervisor/terminal_codebase_ir_intent_corpus_head_qualification.md",
+        "23\t0\tdocs/agent_supervisor/terminal_codebase_ir_intent_relevance_qualification.md",
+        "23\t0\tdocs/agent_supervisor/terminal_codebase_ir_learned_intent_join_qualification.md",
+        "112\t0\tdocs/agent_supervisor/terminal_codebase_ir_requirement_grounding_qualification.md",
+        "915\t0\tdocs/architecture/REPOSITORY_PROOF_INDEX_AND_CODEBASE_IR_PLAN.md",
+        "81\t0\tdocs/architecture/REPOSITORY_PROOF_INDEX_AND_CODEBASE_IR_POST_BIRTH_CONTROLS_AND_HOST_EXPIRY_ADDENDUM.md",
+        "915\t0\tdocs/architecture/REPOSITORY_PROOF_INDEX_AND_CODEBASE_IR_ROADMAP.md",
+        "15\t0\tdocs/architecture/TERMINAL_BENCH_INTENT_PLANNING_PLAN.md",
+        "748\t0\tdocs/architecture/repository_proof_index_and_codebase_ir.todo.md",
+        "2\t0\tdocs/architecture/terminal_bench_intent_planning.todo.md",
+        "23\t1\tdocs/model_catalog/ir_persistent_catalog.md",
+        "5002\t0\tipfs_accelerate_py/agent_supervisor/backlog_refinery.py",
+        "384\t0\tipfs_accelerate_py/agent_supervisor/bundle_supervisor.py",
+        "97\t0\tipfs_accelerate_py/agent_supervisor/checkout_lock.py",
+        "220\t0\tipfs_accelerate_py/agent_supervisor/codex_failure_policy.py",
+        "0\t12\tipfs_accelerate_py/agent_supervisor/control/control_plane.py",
+        "135\t0\tipfs_accelerate_py/agent_supervisor/dataset_store.py",
+        "18\t345\tipfs_accelerate_py/agent_supervisor/entrypoints/admitted_benchmark_runtime.py",
+        "19\t119\tipfs_accelerate_py/agent_supervisor/entrypoints/isolated_benchmark_runtime.py",
+        "192\t0\tipfs_accelerate_py/agent_supervisor/event_log.py",
+        "438\t0\tipfs_accelerate_py/agent_supervisor/git_gc.py",
+        "1207\t0\tipfs_accelerate_py/agent_supervisor/implementation_daemon_runner.py",
+        "1877\t0\tipfs_accelerate_py/agent_supervisor/implementation_supervisor_runner.py",
+        "411\t0\tipfs_accelerate_py/agent_supervisor/interface_contract_codegen.py",
+        "251\t0\tipfs_accelerate_py/agent_supervisor/llm_merge_resolver_fallback.py",
+        "196\t0\tipfs_accelerate_py/agent_supervisor/merge_checkpoint.py",
+        "701\t0\tipfs_accelerate_py/agent_supervisor/merge_conflict_repair.py",
+        "292\t0\tipfs_accelerate_py/agent_supervisor/merge_queue.py",
+        "701\t0\tipfs_accelerate_py/agent_supervisor/merge_resolver.py",
+        "1365\t0\tipfs_accelerate_py/agent_supervisor/multi_supervisor_runner.py",
+        "449\t0\tipfs_accelerate_py/agent_supervisor/objective_daemon.py",
+        "1912\t0\tipfs_accelerate_py/agent_supervisor/objective_graph.py",
+        "435\t0\tipfs_accelerate_py/agent_supervisor/objective_task_janitor.py",
+        "1626\t0\tipfs_accelerate_py/agent_supervisor/objective_tracker.py",
+        "244\t0\tipfs_accelerate_py/agent_supervisor/persistent_task_queue.py",
+        "4\t18\tipfs_accelerate_py/agent_supervisor/planning/intent_requirement_adapter.py",
+        "4\t11\tipfs_accelerate_py/agent_supervisor/planning/intent_symbolic_planning.py",
+        "3\t10\tipfs_accelerate_py/agent_supervisor/prompt/intent_plan_coverage.py",
+        "88\t58\tipfs_accelerate_py/agent_supervisor/proof/doctor_proof_cache.py",
+        "6\t27\tipfs_accelerate_py/agent_supervisor/proof/formal_verification_cache.py",
+        "8\t472\tipfs_accelerate_py/agent_supervisor/runtime/database_event_log.py",
+        "0\t8\tipfs_accelerate_py/agent_supervisor/runtime/multi_supervisor_runner.py",
+        "1\t23\tipfs_accelerate_py/agent_supervisor/runtime/process_security.py",
+        "1\t119\tipfs_accelerate_py/agent_supervisor/runtime/quack_state_server.py",
+        "185\t0\tipfs_accelerate_py/agent_supervisor/submodule_degradation.py",
+        "443\t0\tipfs_accelerate_py/agent_supervisor/supervisor_watchdog.py",
+        "51\t109\tipfs_accelerate_py/agent_supervisor/task_sources/board_control_plane.py",
+        "0\t65\tipfs_accelerate_py/agent_supervisor/task_sources/intent_repository.py",
+        "8\t0\tipfs_accelerate_py/agent_supervisor/task_sources/sql/0002_tasks_index_repair.sql",
+        "2\t16\tipfs_accelerate_py/agent_supervisor/task_sources/typed_database_task_source.py",
+        "39\t127\tipfs_accelerate_py/agent_supervisor/task_sources/typed_state_owner.py",
+        "0\t83\tipfs_accelerate_py/agent_supervisor/todo_daemon/database_portal_bridge.py",
+        "60\t301\tipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+        "44\t77\tipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py",
+        "0\t13\tipfs_accelerate_py/agent_supervisor/todo_daemon/native_owner_bootstrap.py",
+        "0\t2\tipfs_accelerate_py/agent_supervisor/todo_daemon/supervisor_loop.py",
+        "1\t33\tipfs_accelerate_py/agent_supervisor/todo_daemon/supervisor_runtime.py",
+        "241\t0\tipfs_accelerate_py/agent_supervisor/todo_daemon/unknown_callback_quarantine_continuation.py",
+        "1283\t0\tipfs_accelerate_py/agent_supervisor/todo_vector_index.py",
+        "6\t534\tipfs_accelerate_py/agent_supervisor/validation/project_dependency_preflight.py",
+        "45\t0\tipfs_accelerate_py/agent_supervisor/validation_commands.py",
+        "1522\t0\tipfs_accelerate_py/agent_supervisor/wrapper_utils.py",
+        "21\t3\tipfs_accelerate_py/model_catalog/sources/ir_persistent.py",
+        "0\t27\tscripts/ops/agent_supervisor/semantic_addressed_world_model.py",
+        "505\t0\ttest/api/doep/test_doep_100_add_sibling_supervisor_capability_registry.py",
+        "544\t0\ttest/api/doep/test_doep_102_add_cross_supervisor_receipts.py",
+        "849\t0\ttest/api/doep/test_doep_103_add_cross_repository_incremental_reassessment.py",
+        "0\t1\ttest/api/test_agent_supervisor_configured_typed_grant_handoff.py",
+        "84\t0\ttest/api/test_agent_supervisor_control_reopening.py",
+        "176\t0\ttest/api/test_agent_supervisor_copy_fingerprint.py",
+        "2\t5\ttest/api/test_agent_supervisor_hash_observation_transport.py",
+        "10\t12\ttest/api/test_agent_supervisor_project_dependency_preflight.py",
+        "70\t0\ttest/api/test_agent_supervisor_scoped_artifacts.py",
+        "1\t0\ttest/api/test_codebase_autoencoder_transfer.py",
+        "6\t2\ttest/api/test_codebase_inventory_paired_receiving.py",
+        "58\t0\ttest/api/test_codebase_ir_metadata_restart_paths.py",
+        "133\t0\ttest/api/test_database_portal_reconciled_projection.py",
+        "0\t1\ttest/api/test_finite_advisory_artifact_closure.py",
+        "540\t0\ttest/api/test_finite_proof_query_failure_retention.py",
+        "63\t0\ttest/api/test_intent_requirement_observation.py",
+        "4\t6\ttest/api/test_local_completion_bridge.py",
+        "0\t82\ttest/api/test_owner_completion_service_retirement.py",
+        "435\t0\ttest/api/test_terminal_codebase_analysis_order.py",
+        "37\t0\ttest/api/test_terminal_codebase_finite_index.py",
+        "513\t0\ttest/api/test_terminal_codebase_intent_corpus.py",
+        "145\t0\ttest/api/test_terminal_codebase_intent_ranker_training.py",
+        "427\t0\ttest/api/test_terminal_codebase_intent_ranker_transfer.py",
+        "381\t0\ttest/api/test_terminal_codebase_intent_relevance.py",
+        "187\t0\ttest/api/test_terminal_codebase_intent_training_join.py",
+        "134\t0\ttest/api/test_terminal_codebase_ir_experiment.py",
+        "471\t0\ttest/api/test_terminal_codebase_requirement_grounding.py",
+        "3\t6\ttest/api/test_terminal_doctor_dispatch.py",
+        "471\t0\ttest/api/test_unknown_callback_quarantine_continuation.py",
+        "4\t246\ttest/integration/test_admitted_benchmark_runtime.py",
+        "0\t99\ttest/integration/test_admitted_context_refresh.py",
+        "50\t0\ttest/test_ir_persistent_catalog.py"
+      ],
+      "patch": "patches/history-publication__main-20261004__accelerate.patch",
+      "patch_bytes": 1816902,
+      "patch_sha256": "b9ac64a7eb294c0d0b23d3042b66c75475375db79bc6ba3c9b1b6741ac2b7b14",
+      "paths": 109,
+      "raw_history_merged": false,
+      "reason": "Historical source changes preserved as nonactive patches; raw parents contain private/generated history or were superseded by reviewed integration.",
+      "reconstruction_verified": true,
+      "ref": "publication/main-20261004/accelerate",
+      "scope": [
+        "ipfs_accelerate_py",
+        "test",
+        "tests",
+        "scripts",
+        "config",
+        "pyproject.toml",
+        "README.md",
+        "docs",
+        ":(exclude)**/*.xml",
+        ":(exclude)docs/agent_supervisor/evidence/**",
+        ":(exclude)**/junit*"
+      ]
+    }
+  ],
+  "new_behavior_qualification": false,
+  "notes": [
+    "Candidate patches are retained evidence, not instructions to apply to production.",
+    "Primary safe source capture866722dc817266800d7f0c932f79aef9b0f64461 retains exact recorded source bytes in Git history.",
+    "Raw PGIR branch and sanitized origin/backup/no-large-or-keys/archive/pgir-authority-20260817 differ by removal of state/tls/mcpplusplus.key; private material is excluded.",
+    "Eight original JUnit logs are artifact publication candidates, not included in this source archive.",
+    "GitHub push protection rejected the first unpublished archive because credential-like strings occurred in historical JUnit logs. Rebuilt source-only historical patches omit raw XML/evidence output, retaining hashes and reasons. No protection was bypassed."
+  ],
+  "recorded_at_utc": "2026-12-16T09:09:39.178624+00:00",
+  "runtime_modified": false,
+  "schema": "supervisor-source-preservation/v1",
+  "source_syntax_checks": [
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/analysis/program_analysis_cache.py",
+      "scope": "primary",
+      "sha256": "3ad5feadb87d713944f2abbf874965e06a642560408d6c37fc61300f5e27cd98"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/objectives/goal_completion.py",
+      "scope": "primary",
+      "sha256": "8abac6e234d6c5cade6f53910fc84184c88f4946857284cef28cf14cb8814a60"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/runtime_cas.py",
+      "scope": "primary",
+      "sha256": "4287ef23555d85d505f13d02f2bcb4694ebc18c7d43c6066ac07bcb859f19942"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/board_stall_watchdog.py",
+      "scope": "primary",
+      "sha256": "80c6fda668734116e7a324efb25f47784eca3d07ac27273c68e6f463d6842e3d"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/task_sources/intent_repository.py",
+      "scope": "primary",
+      "sha256": "8c82b4d9e14e2c2c169ff6236ae0c852d013376b23075815c61e8b3682a4f416"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "scope": "primary",
+      "sha256": "3817094d1bac0137f192d094ed1fe8fa8e4919fc0cae220482a4bd4c618d33fe"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon_runner.py",
+      "scope": "primary",
+      "sha256": "5d0c781c897e2e28528ce4779556aabe69edb8ffa209680ba5af46e93e2f1bd6"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_supervisor.py",
+      "scope": "primary",
+      "sha256": "88a249daa5ac52eeb196b3a81358885ba803f1b57bced217582ccde091b62a88"
+    },
+    {
+      "path": "ipfs_accelerate_py/cli_integrations/openai_codex_cli_integration.py",
+      "scope": "primary",
+      "sha256": "bf84858bd0f32d8660765921720c43d56462cdd3efca5657b038bdd7ad38dffa"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_database_implementation_daemon.py",
+      "scope": "primary",
+      "sha256": "848cb0d12c29bd9450a52bbe589acc18b98d18cba852855e5a3d820afdfbb5b6"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_implementation_daemon_runner.py",
+      "scope": "primary",
+      "sha256": "4f352d68df756a077237e3803b26b06530483877cb7851c1f91ec9c359751846"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_program_analysis_cache.py",
+      "scope": "primary",
+      "sha256": "1b726201e3459448859c8e072fea36bd082aa62c6133327a8e7f55adf423f249"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_runtime_cas.py",
+      "scope": "primary",
+      "sha256": "f5916b7cee1ec6ae15c60b75b5bb4ac479d85ce6536b708d58206fe2aa68fa85"
+    },
+    {
+      "path": "test/api/test_board_stall_watchdog.py",
+      "scope": "primary",
+      "sha256": "cfcabf395a6440e422dbab94a4e28047479f46a38f608c6ec3bc7d37419fc5bb"
+    },
+    {
+      "path": "test/api/test_codex_thread_handoff.py",
+      "scope": "primary",
+      "sha256": "850c8b2b64c504b3f7d95c8f0475592a5393c90729c45ab77842e7ca4fba1c31"
+    },
+    {
+      "path": "test/api/test_provisional_goal_closeout.py",
+      "scope": "primary",
+      "sha256": "3b575e44abf7c0278ccc0f762b6cca5bcf8229c2a7d4c49c4212ba5729562c61"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "scope": "legal-ir-native-metadata-executor-20261029",
+      "sha256": "36b6aa3725d5c55621d35809bc747f1901c0aed04d855a6e56e1049cfc105fd9"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_execution_packet_admission.py",
+      "scope": "legal-ir-native-metadata-executor-20261029",
+      "sha256": "117ec9862a819e3cd55604c24e935b31a367e149383422c61aa7a584a5b76ab2"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/native_executor_health.py",
+      "scope": "legal-ir-scientific-source-lease-recovery-20261031",
+      "sha256": "efff5138bbe90b8f9b867728f657728b6d91b5294a2aec7f0a648a69c5bc81d1"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/rescue/scientific_executor.py",
+      "scope": "legal-ir-scientific-source-lease-recovery-20261031",
+      "sha256": "84e743fc76af6dbe34fb48f59801a1f02aea7e945008653cf767e8696d2fb10a"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_implementation_route.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "7599a05a9218cf8ca63a2078805904d95fa039c22b4589b7c5f64d766ef2076e"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/control/profile_authority.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "512874e4f57d57953d0ed1ee831503141ae230de362212d5ddf4dbf42530a122"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/entrypoints/provider_route.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "5e098b011c0569ee3d74a48e7f63646d5f2dc3040ded3fc7b50f2a078de9a28f"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/integrations/llm_merge_resolver_fallback.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "fe56fceac95489550237e8d2853a57d6636314f9845b3e9163c83409b3f873bd"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/objectives/objective_daemon.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "f3d76909d89049319d30dc849fe70c0e9b52413ba725978269f89fdb0faebb73"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/planning/task_proposal_router.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "4396a34d2786c111d3aac15821eb629d66685bb0b0817753bf03ef43f9acd455"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/project_adapters/worldwide_legal_search_provider.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "c263eed9b2fdfec1895e731c0baeccc9debc8cf6456b7d3d15edc3b9f643278d"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/prompt/prompt_goal_planner.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "b19ed37b6bb17e1f598f5a1b1c8e65e3e4a117a9104396bdaeae9166f5bce156"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/provider_fallback_runner.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "b279a9c2a0eebe51fe0ba1c45c31b7e0774ad5bc33f3e19c88ce2b573cc21759"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/configured_board_scheduler.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "3d6ee7a62a44000d36865208a54bbaf71138305819fd8b2786994b147327c0bf"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/runtime/grok_cli_runner.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "0399cf958b8316bb14bd6799d70d23ad0e15167018ab9d1af7180423af25edc1"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/implementation_daemon.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "593a4ca97ccaf081325348487ef64fe29b3fa7cc7896cd739cde57c97f28ad03"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/llm.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "c1a2e59a55a0e0f9ae451215a1d00f3373b89f4bf21c007e8ae0112491a20b0e"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/todo_daemon/llm_defaults.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "3023ad3e19f9479a0c340c40dcb2f236a6f2ab0171c01829e90d46d04b059bf8"
+    },
+    {
+      "path": "ipfs_accelerate_py/agent_supervisor/validation/prompt_v3_convergence.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "aed64a735aff8fd4e852525657bf0306760422088bc987d5240163152ff02c87"
+    },
+    {
+      "path": "ipfs_accelerate_py/llm_router.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "6e2087735b481ad240f17d66f937449e1265000fb6b382b621333208e54d3713"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_configured_board_scheduler.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "19d30a2a3d0d585a4d59d393d816cf534fe814e12d5de28f7900bca9e4872a69"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_explicit_grok_only.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "c82608b6115ee2701db78c9f53d22b52f648a0eacc021b126c9bae9e26d54940"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_fleet_install.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "2d1bfd105d268b1ce9f45c15fd34f10dc7ea97f65d062a831d5e337017c8a437"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_fleet_provider_route_contract.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "c151b57a17467435928a60406915d5a6c66ad404e74821ddd25230fc0adb557d"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_fleet_repair.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "931dfc9ebfd94c647aca58674383c7dd7ab65841110b15ba68c14102ba1720e8"
+    },
+    {
+      "path": "test/api/test_agent_supervisor_todo_llm.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "50f08ac3345229f1290ac090ecb6275c63b50ded1220c221bc4dba17a9438763"
+    },
+    {
+      "path": "test/api/test_current_model_recovery_provenance.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "10a561af6ac3dc621edb3d2930edbce8eba4b2b28603c005a5772d53bdfb4601"
+    },
+    {
+      "path": "test/api/test_current_supervisor_model_authority.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "efd90bf32fb0483ce70baac35f108a4338d60a8251a2cc893a9ae94862c07e12"
+    },
+    {
+      "path": "test/api/test_supervisor_current_model_route.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "dec5bb050d74e71b0579005986207de2d868fdd133b73e793a780240e5973b32"
+    },
+    {
+      "path": "test/api/test_supervisor_retained_donor_scopes.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "adfc519178546c2d68ffe7f3af7c250246e5c565fd3f620cf1c740d1bb545e63"
+    },
+    {
+      "path": "test/api/test_terminal_cleanup_observer.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "b59b557c877c17c1932c87fb3e3773a19eb1866945fcb78464fcd961401a4f02"
+    },
+    {
+      "path": "test/test_intelligence_index.py",
+      "scope": "pending-durable-cas-grok-checkout",
+      "sha256": "da745d8423a916d27163f77bc29e518fe56215ec2c413adcdfb8fe91a53cf119"
+    }
+  ],
+  "training_or_inference_run": false
+}

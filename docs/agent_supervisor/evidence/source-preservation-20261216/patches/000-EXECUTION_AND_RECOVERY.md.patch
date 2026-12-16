@@ -1,0 +1,101 @@
+--- a/docs/architecture/agent_supervisor/EXECUTION_AND_RECOVERY.md
++++ b/docs/architecture/agent_supervisor/EXECUTION_AND_RECOVERY.md
+@@ -214,6 +214,98 @@
+   budgets exhaust—not unbounded silent loops.
+ 
+ ---
++
++### 3.4 Durable assignment waits
++
++The database implementation daemon records idle handoffs in its existing
++execution sidecar, without creating another task queue. `run_once()` returns
++`assignment_wait` and stores the same request under an `assignment_wait:v1:`
++key in `daemon_execution_metadata`. An `assignment_needed` event means the
++lane has no claimable work; `assignment_owner_required` retains an existing
++pause, lease, quarantine, or missing-completion wait. Neither changes the goal
++state or authorizes dispatch, retry, custody release, or a budget reset.
++
++The metadata update and event commit in one transaction. Repeated idle passes
++and a replacement session reuse the request ID without another event. A changed
++wait reason or work observed through the normal admitted execution path closes
++that idle episode; a later idle episode receives a new generation. Reconciliation
++with unknown prior effects keeps those effects unknown.
++`assignment_wait_write_count` accounts for journal updates separately from
++task `write_count` and `unchanged`: creating a request is not implementation
++progress. Idle heartbeats expose only its ID, generation, state, reason, and
++whether an event was created.
++
++An assignment owner can consume these events from `daemon_execution_events`
++and supply tasks through the existing authoritative task source. The running
++worker continues its normal bounded `wait_for_wake` loop and claims eligible
++work on the next pass. The advisory record is never used as a claim or an
++admission receipt. This prevents repeated assignment requests while preserving
++independent lanes, control revisions, resource checks, and retained attempts.
++No worker is started merely by reading a saved wait record.
++
++An existing configured loop can register one `DaemonLoopHook` with phase
++`assignment_needed`. It receives `context.assignment_request`, a recursively
++immutable snapshot of a pending `awaiting_assignment` request. Before/after
++hooks keep their original context. An owner-wait, authority revalidation, or an
++already acknowledged request does not invoke the assignment hook. Missing
++configuration leaves the request pending; it does not start another controller.
++The callback input is read freshly from the durable lane before delivery, so a
++stale or tampered pass-result copy cannot redirect a notification. Acknowledging
++it rereads the journal again after the callback.
++
++An owner-intervention wait can use a second explicit `DaemonLoopHook` phase,
++`assignment_owner_required`. It receives the same immutable request contract
++with status `awaiting_owner`. Register the existing responsible owner's
++callback in the configured loop, for example:
++
++```python
++DaemonLoopHook("assignment_owner_required", "Owner request received: %s", notify_owner)
++```
++
++The loop allows one callback per notification phase. The ordinary
++`assignment_needed` callback still receives only `awaiting_assignment` requests.
++The journal reader and acknowledgement API default to that ordinary status;
++an intervention callback explicitly uses `expected_status="awaiting_owner"`.
++Unknown status values are refused before opening a journal transaction.
++
++Receiving and acknowledging an intervention does not resolve it. A paused
++lane stays paused, and a retained claim or attempt keeps its original custody,
++phase records, unknown-effects markers, and budget. The same pending generation
++is delivered at most once after its durable acknowledgement, including after
++daemon restart. A changed wait creates a new generation. Without a configured
++intervention callback the existing durable event remains pending. This lets
++an existing owner receive a source, resource, or custody blocker without
++workers repeatedly asking for a new assignment or treating receipt as approval.
++Actual Source/resource selection and any retry remain with their existing
++owners. This hook does not automatically connect an unrelated Codex/TUI goal
++or change its status.
++
++The callback returns exactly `{"request_id": request["request_id"],
++"disposition": "recorded"}` (or `no_authorized_work`). The daemon rechecks its
++current sealed lane, request generation, immutable origin event, and negative
++authority flags before committing acknowledgement and its event atomically.
++Neither disposition is task, proof, legal, or corpus acceptance. Any successor
++still enters the existing authoritative task source and normal claim/admission.
++The acknowledged result is rebuilt from the authenticated journal request,
++rather than retaining wait fields changed by an earlier after-hook.
++An execution slice stays fixed. Recording a successor outside the current
++`execution_slice_task_cids` or task-ID filter does not make it claimable by this
++invocation. An existing owner must obtain the normal fresh preflight and binding
++for that successor; notification does not widen the running worker's scope.
++
++Delivery is at least once until acknowledgement. A crash between a callback's
++effects and the acknowledgement can repeat the same request ID, so the callback
++must use that ID with its existing idempotent owner operations. Connection
++failures and timeouts retain the pending request and use the normal bounded
++wait. Malformed acknowledgements, permission failures, unexpected callback
++errors, and acknowledgement storage failures surface without an automatic
++callback retry in this loop. Provider execution errors are never caught by the
++notification path. A restart does not invent cleanup or a retry grant for any
++task or held operation.
++
++The owning builder/CLI fixtures keep idle and metadata-only checks separate
++from production execution. Separate refusal cases require a provider executor
++and execution callback binding before a production pass can proceed.
+ 
+ ## 4. Scheduling admission
+ 

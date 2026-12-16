@@ -1,0 +1,142 @@
+--- a/ipfs_accelerate_py/agent_implementation_route.py
++++ b/ipfs_accelerate_py/agent_implementation_route.py
+@@ -192,17 +192,18 @@
+     *_AGENT_CONTROL_PLANE_REQUIRED_SQL_FILES,
+ )
+ _LEGACY_AGENT_IMPLEMENTATION_ROUTE_ID = (
+-    "agent-supervisor-grok47-sol61-medium-hard-quota-v1"
++    "agent-supervisor-grok47-terra61-medium-hard-quota-v1"
+ )
+ _QUOTA_HIGH_AGENT_IMPLEMENTATION_ROUTE_ID = (
+-    "agent-supervisor-grok47-sol61-high-hard-quota-v1"
++    "agent-supervisor-grok47-terra61-high-hard-quota-v1"
+ )
+ _V3_AGENT_IMPLEMENTATION_ROUTE_ID = (
+-    "agent-supervisor-prompt-v3-grok47-sol61-high-auth-or-hard-quota-v1"
++    "agent-supervisor-prompt-v3-grok47-terra61-high-auth-or-hard-quota-v1"
+ )
+ # Runner and scheduler code import these projections instead of maintaining
+ # another provider/model/reasoning tuple.
+-AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID = "gpt-6.1-sol"
++AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID = "grok-4.7"
++AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID = "gpt-6.1-terra"
+ AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_REASONING_EFFORT = "high"
+ _AGENT_IMPLEMENTATION_ROUTE_FIELDS = (
+     "primary_provider_id",
+@@ -251,7 +252,7 @@
+ )
+ _AGENT_IMPLEMENTATION_PROBE_CONTRACT = {
+     "schema": "ipfs_accelerate_py.agent_supervisor.grok-quota-probe@1",
+-    "model": "grok-4.7",
++    "model": AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
+     "mode": "chat",
+     "max_turns": 1,
+     "permission_mode": "dontAsk",
+@@ -521,7 +522,7 @@
+         and re.fullmatch(r"[0-9a-f]{64}", str(nonce or ""))
+         and receipt.get("nonce") == nonce
+         and receipt.get("primary_provider") == "grok"
+-        and receipt.get("primary_model") == model == "grok-4.7"
++        and receipt.get("primary_model") == model == AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID
+         and receipt.get("primary_dispatched") is False
+         and isinstance(evidence_size, int)
+         and not isinstance(evidence_size, bool)
+@@ -1471,7 +1472,7 @@
+         route.permits_authentication_unavailable
+         and _agent_route_authorization_is_sealed(route.authorization)
+         and route.fallback_provider_id == "codex"
+-        and route.fallback_model_id == "gpt-6.1-sol"
++        and route.fallback_model_id == AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
+         and route.fallback_reasoning_effort == "high"
+         and route.route_id == _V3_AGENT_IMPLEMENTATION_ROUTE_ID
+     )
+@@ -1954,7 +1955,7 @@
+         "-C",
+         provider_workspace,
+         "-m",
+-        "gpt-6.1-sol",
++        AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
+         "-c",
+         'model_reasoning_effort="high"',
+         "-",
+@@ -3415,7 +3416,7 @@
+     expected = [
+         str(executable),
+         "--model",
+-        "grok-4.7",
++        AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
+         "--max-turns",
+         "1",
+         "--cwd",
+@@ -3576,7 +3577,7 @@
+         else ()
+     )
+     if (
+-        expected_model != "grok-4.7"
++        expected_model != AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID
+         or not isinstance(preflight_receipt_id, str)
+         or re.fullmatch(r"sha256:[0-9a-f]{64}", preflight_receipt_id) is None
+         or not isinstance(preflight_nonce, str)
+@@ -3953,7 +3954,7 @@
+         != failure_receipt.get("primary_provider")
+         or evidence.primary_model
+         != failure_receipt.get("primary_model")
+-        or evidence.primary_model != "grok-4.7"
++        or evidence.primary_model != AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID
+         or evidence.verifier_provider != "grok_cli"
+         or evidence.verifier_model != evidence.primary_model
+         or isinstance(evidence.verifier_returncode, bool)
+@@ -4477,9 +4478,9 @@
+     expected_route = {
+         "route_id": _V3_AGENT_IMPLEMENTATION_ROUTE_ID,
+         "primary_provider_id": "grok_cli",
+-        "primary_model_id": "grok-4.7",
++        "primary_model_id": AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
+         "fallback_provider_id": "codex",
+-        "fallback_model_id": "gpt-6.1-sol",
++        "fallback_model_id": AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
+         "fallback_reasoning_effort": "high",
+         "allowed_trigger_classes": [
+             "grok_authentication_unavailable",
+@@ -4599,7 +4600,7 @@
+         or profile.content_id != bounds.authority_cid
+         or profile.route_id != _V3_AGENT_IMPLEMENTATION_ROUTE_ID
+         or profile.fallback_provider_id != "codex"
+-        or profile.fallback_model_id != "gpt-6.1-sol"
++        or profile.fallback_model_id != AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
+         or profile.fallback_reasoning_effort != "high"
+     ):
+         raise ValueError("historical lifecycle witness authority drifted")
+@@ -5106,9 +5107,9 @@
+ ) -> AgentImplementationRoutePlan:
+     values = {
+         "primary_provider_id": "grok_cli",
+-        "primary_model_id": "grok-4.7",
++        "primary_model_id": AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
+         "fallback_provider_id": "codex",
+-        "fallback_model_id": "gpt-6.1-sol",
++        "fallback_model_id": AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
+         "fallback_trigger": fallback_trigger,
+         "fallback_reasoning_effort": fallback_reasoning_effort,
+     }
+@@ -5446,9 +5447,9 @@
+         raise ValueError("agent route authorization bounds are invalid") from exc
+     expected_route = {
+         "primary_provider_id": "grok_cli",
+-        "primary_model_id": "grok-4.7",
++        "primary_model_id": AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
+         "fallback_provider_id": "codex",
+-        "fallback_model_id": "gpt-6.1-sol",
++        "fallback_model_id": AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
+         "fallback_reasoning_effort": "high",
+     }
+     if (
+@@ -5652,7 +5653,7 @@
+         or witness_profile.content_id != authority_bounds.authority_cid
+         or witness_profile.route_id != _V3_AGENT_IMPLEMENTATION_ROUTE_ID
+         or witness_profile.fallback_provider_id != "codex"
+-        or witness_profile.fallback_model_id != "gpt-6.1-sol"
++        or witness_profile.fallback_model_id != AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
+         or witness_profile.fallback_reasoning_effort != "high"
+     ):
+         raise ValueError(
