@@ -213,6 +213,79 @@ Retries:
 - terminate into **rescue**, **quarantine**, or a bounded repair task when
   budgets exhaust—not unbounded silent loops.
 
+### 3.4 Addressed owner-input waits and notification recovery
+
+Use the existing `DatabaseTaskSource` owner-input path when an existing task
+needs information from a configured owner. `request_owner_input` records an
+addressed, typed wait bound to the task, owner, input key, missing fields,
+observed input digest, and expected task revision. Repeating the same active
+wait returns the existing request. A replay of a resolved request is rejected.
+
+For an existing task record and already configured owner, the request uses
+those identities and the admission evidence already held by the caller:
+
+```python
+task_source.request_owner_input(
+    task_cid=task.task_cid,
+    owner_id=configured_owner_id,
+    input_key=input_key,
+    missing_fields=missing_fields,
+    observed_input_digest=observed_input_digest,
+    expected_revision=task.revision,
+)
+```
+
+`observe_owner_input` requires fresh, already recorded evidence for the same
+task, owner, input, and specification. Observation leaves the task blocked;
+it does not itself authorize dispatch. A notification acknowledgement is not
+that evidence, and callers must not invent evidence records or task IDs to
+make the wait appear satisfied.
+
+`consume_owner_input_handoffs(owner_id, deliver, after_event_cursor, limit,
+delivery_scope)` delivers immutable notification rows using schema
+`agent-supervisor/owner-input-notification@1`. Each row includes a stable
+`delivery_id`, a `missing_fields` tuple, `action_authority=False`, and
+`completion_authority=False`. The configured callback must durably accept
+that delivery ID idempotently before returning the literal `True`. Other
+truthy values, including acknowledgement dictionaries, do not acknowledge
+delivery. Repeated delivery must therefore be safe for the callback.
+
+Use `build_configured_implementation_daemon_runner` from
+`ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner`
+with `owner_input_owner_id=configured_owner_id`,
+`owner_input_handler=configured_owner_input_handler`, and
+`owner_input_retry_seconds` in the range 1 through 3600. This configures the
+actual owner-input drain before task claims. For callers using the task-source
+reader directly, the same configured owner and callback are passed explicitly:
+
+```python
+task_source.consume_owner_input_handoffs(
+    owner_id=configured_owner_id,
+    deliver=configured_owner_input_handler,
+    after_event_cursor=after_event_cursor,
+    limit=limit,
+    delivery_scope=delivery_scope,
+)
+```
+
+The runner's durable `owner_input_recovery_v1` state binds the owner, database
+UUID, generation, schema revision, event cursor, and retry backoff. A failed
+notification does not stop other ready tasks. After a restart, delivery
+resumes from the last durably recorded event cursor for the same store and
+owner. A crash after callback acceptance and before cursor persistence can
+repeat a delivery.
+
+These waits, observations, and acknowledgements grant no source checkout,
+resource binding, legal approval, task claim, action authority, or completion
+authority. Preserve existing claim, attempt, lease, and completion-evidence
+custody while the owner supplies the missing input. Subsequent execution still
+requires the ordinary admission and claim checks.
+
+This integration does not automatically wire a raw Codex TUI goal into the
+supervisor. A caller must identify the real existing task and configure the
+owner and callback through the existing APIs; a raw goal alone does not create
+an addressed wait or authorize execution.
+
 ---
 
 ## 4. Scheduling admission
