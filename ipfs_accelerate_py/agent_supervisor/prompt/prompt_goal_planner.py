@@ -151,7 +151,7 @@ class PromptGoalPlannerConfig:
 
     repo_root: Path | None = None
     provider: str | None = None
-    model: str = "gpt-5.3-codex-spark"
+    model: str = ""
     timeout_seconds: int = 300
     max_new_tokens: int | None = None
     temperature: float = 0.0
@@ -2453,6 +2453,18 @@ def plan_with_intent_autoencoder(
     return graph, summary
 
 
+def _requested_planning_model(
+    request: PromptWorkflowRequest, config: PromptGoalPlannerConfig, provider: str | None,
+) -> str:
+    from ..todo_daemon.llm_defaults import default_supervisor_text_model
+
+    if config.model:
+        return config.model
+    if request.planning_policy.model_preferences:
+        return request.planning_policy.model_preferences[0]
+    return default_supervisor_text_model(None if provider == "llm_router:auto" else provider)
+
+
 def _default_router(
     prompt: str,
     request: PromptWorkflowRequest,
@@ -2469,9 +2481,7 @@ def _default_router(
     provider = config.provider
     if provider is None and request.planning_policy.provider_preferences:
         provider = request.planning_policy.provider_preferences[0]
-    model = config.model
-    if request.planning_policy.model_preferences and config.model == "gpt-5.3-codex-spark":
-        model = request.planning_policy.model_preferences[0]
+    model = _requested_planning_model(request, config, provider)
     tokens = min(
         config.max_new_tokens or request.budget.max_provider_tokens,
         request.budget.max_provider_tokens,
@@ -2621,12 +2631,7 @@ def _generate_prompt_goal_graph_single(
         if request.planning_policy.provider_preferences
         else "llm_router:auto"
     )
-    model_id = (
-        request.planning_policy.model_preferences[0]
-        if request.planning_policy.model_preferences
-        and resolved.model == "gpt-5.3-codex-spark"
-        else resolved.model
-    )
+    model_id = _requested_planning_model(request, resolved, provider_id)
     tokens = min(
         resolved.max_new_tokens or request.budget.max_provider_tokens,
         request.budget.max_provider_tokens,

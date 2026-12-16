@@ -404,8 +404,8 @@ Coding jobs use the existing packaged Grok-to-Codex fallback owner and the user'
 existing authentication. `repair_worker.argv` supplies the Codex fallback command.
 An optional `repair_worker.implementation_route` uses the existing complete
 six-field route validator to bind the primary model, fallback model/reasoning and
-hard-quota-only boundary. For the LegalIR route, set Grok4.7, Codex `gpt-6.1-sol`
-and high reasoning, and include explicit matching `--model gpt-6.1-sol` and
+hard-quota-only boundary. For the LegalIR route, set Grok4.7, Codex `gpt-6.1-terra`
+and high reasoning, and include explicit matching `--model gpt-6.1-terra` and
 `-c 'model_reasoning_effort="high"'` in the fallback argv. Actual primary and
 readiness-probe models then share this binding; conflicting or missing fallback
 options fail before queue changes. The validator is included in the immutable

@@ -2438,11 +2438,11 @@ def test_llm_router_repair_argv_uses_provider_fallback_not_codex_only(tmp_path):
 
 def _bound_repair_policy(tmp_path):
     return {"cwd": str(tmp_path), "argv": [
-        "codex", "exec", "--model", "gpt-6.1-sol",
+        "codex", "exec", "--model", "gpt-6.1-terra",
         "-c", 'model_reasoning_effort="high"', "--json"],
         "implementation_route": {
             "primary_provider_id": "grok_cli", "primary_model_id": "grok-4.7",
-            "fallback_provider_id": "codex", "fallback_model_id": "gpt-6.1-sol",
+            "fallback_provider_id": "codex", "fallback_model_id": "gpt-6.1-terra",
             "fallback_trigger": "primary_quota_exhausted",
             "fallback_reasoning_effort": "high"}}
 
@@ -2455,11 +2455,11 @@ def test_bound_repair_route_matches_actual_primary_fallback_and_probe_models(tmp
     assert primary[primary.index("--model") + 1] == "grok-4.7"
     assert "--require-terminal-quota-frame" in primary
     assert fallback[:len(policy["argv"])] == policy["argv"]
-    assert fallback[fallback.index("--model") + 1] == "gpt-6.1-sol"
+    assert fallback[fallback.index("--model") + 1] == "gpt-6.1-terra"
     assert 'model_reasoning_effort="high"' in fallback
     assert argv[argv.index("--fallback-policy") + 1] == "grok_quota_only"
     for flag, value in [("--probe-grok-model", "grok-4.7"),
-                        ("--probe-codex-model", "gpt-6.1-sol"),
+                        ("--probe-codex-model", "gpt-6.1-terra"),
                         ("--probe-codex-reasoning-effort", "high")]:
         assert argv[argv.index(flag) + 1] == value
 
@@ -2491,14 +2491,14 @@ def test_bound_repair_route_requires_complete_tuple_without_contextual_defaults(
 @pytest.mark.parametrize("argv", [
     ["codex", "exec"],
     ["codex", "exec", "--model", "other", "-c", 'model_reasoning_effort="high"'],
-    ["codex", "exec", "--model", "gpt-6.1-sol", "-c", 'model_reasoning_effort="low"'],
-    ["codex", "exec", "--model", "gpt-6.1-sol", "-c", 'model_reasoning_effort="high"',
+    ["codex", "exec", "--model", "gpt-6.1-terra", "-c", 'model_reasoning_effort="low"'],
+    ["codex", "exec", "--model", "gpt-6.1-terra", "-c", 'model_reasoning_effort="high"',
      "--model", "other"],
-    ["codex", "exec", "--model", "gpt-6.1-sol", "-c", 'model_reasoning_effort="high"',
+    ["codex", "exec", "--model", "gpt-6.1-terra", "-c", 'model_reasoning_effort="high"',
      '-cmodel_reasoning_effort="low"'],
-    ["codex", "exec", "--model", "gpt-6.1-sol", "-c", 'model_reasoning_effort="high"',
+    ["codex", "exec", "--model", "gpt-6.1-terra", "-c", 'model_reasoning_effort="high"',
      '-cmodel="other"'],
-    ["codex", "exec", "--", "--model", "gpt-6.1-sol", "-c", 'model_reasoning_effort="high"'],
+    ["codex", "exec", "--", "--model", "gpt-6.1-terra", "-c", 'model_reasoning_effort="high"'],
 ])
 def test_bound_repair_route_refuses_unbound_or_shadowed_fallback_before_queue_change(tmp_path, argv):
     policy = _bound_repair_policy(tmp_path)

@@ -334,7 +334,7 @@ def _run_isolated_grok_quota_probe(
 
 MAX_CODEX_FALLBACK_ARGUMENTS = 64
 MAX_CODEX_FALLBACK_ARGUMENT_BYTES = 4_096
-CODEX_QUOTA_FALLBACK_MODEL = "gpt-6.1-sol"
+CODEX_QUOTA_FALLBACK_MODEL = "gpt-6.1-terra"
 DEFAULT_CODEX_QUOTA_FALLBACK_REASONING_EFFORT = "medium"
 # Compatibility name retained by the checked-out deterministic-repair route.
 CODEX_QUOTA_FALLBACK_DEFAULT_REASONING_EFFORT = (
@@ -4653,7 +4653,7 @@ def _validate_codex_quota_fallback_command(
     if option_values["-s"] != ["workspace-write"]:
         raise ValueError("Codex quota fallback sandbox is not exactly workspace-write")
     if option_values["-m"] != [CODEX_QUOTA_FALLBACK_MODEL]:
-        raise ValueError("Codex quota fallback model is not exactly gpt-6.1-sol")
+        raise ValueError("Codex quota fallback model is not exactly gpt-6.1-terra")
     if len(option_values["-C"]) != 1:
         raise ValueError("Codex quota fallback must contain exactly one workspace")
     fallback_workspace = Path(option_values["-C"][0]).resolve()

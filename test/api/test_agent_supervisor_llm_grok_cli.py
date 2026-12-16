@@ -207,3 +207,45 @@ def test_grok_agent_runner_emits_private_body_free_failure_receipt(
     assert parsed[0].kind.value == "authentication_failure"
     assert parsed[2].value == "no_activity"
     assert "xai-private-sentinel-4427" not in receipt
+
+
+def test_unpinned_supervisor_child_switches_exact_cli_models_once(tmp_path, monkeypatch):
+    """Exercise both native argv builders with local executables and no credentials."""
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.llm import call_llm_router_with_receipt
+
+    log = tmp_path / "models.txt"
+    for name, source in {
+        "grok": """
+record(args[args.index('--model') + 1])
+assert Path(args[args.index('--prompt-file') + 1]).read_text() == 'test default'
+print('quota exhausted', file=sys.stderr)
+sys.exit(1)
+""",
+        "codex": """
+record(args[args.index('-m') + 1])
+assert sys.stdin.read().strip() == 'test default'
+if '--output-last-message' in args:
+    Path(args[args.index('--output-last-message') + 1]).write_text('second provider')
+print('second provider')
+""",
+    }.items():
+        cli = tmp_path / name
+        cli.write_text(
+            f"#!{sys.executable}\nimport sys\nfrom pathlib import Path\nargs = sys.argv[1:]\n"
+            f"def record(model):\n    with Path({str(log)!r}).open('a') as out: print(model, file=out)\n"
+            + source
+        )
+        cli.chmod(0o700)
+
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.defpath)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("ipfs_accelerate_py_GROK_CLI_CMD", str(tmp_path / "grok"))
+    monkeypatch.setenv("ipfs_accelerate_py_CODEX_MODEL", "unrelated-direct-model")
+    monkeypatch.setenv("ipfs_accelerate_py_ROUTER_RESPONSE_CACHE", "0")
+    invocation = LlmRouterInvocation(
+        repo_root=tmp_path, python_executable=sys.executable, timeout_seconds=30,
+    )
+    text, receipt = call_llm_router_with_receipt("test default", invocation)
+    assert text == "second provider"
+    assert log.read_text().splitlines() == ["grok-4.7", "gpt-6.1-terra"]
+    assert receipt.effective_provider == "codex_cli"

@@ -21,7 +21,7 @@ def _profile(tmp_path, **options):
 def test_current_default_profile_matches_current_route_and_reloads(tmp_path):
     profile = _profile(tmp_path)
     assert profile.route_id == routes._V3_AGENT_IMPLEMENTATION_ROUTE_ID
-    assert profile.fallback_model_id == "gpt-6.1-sol"
+    assert profile.fallback_model_id == "gpt-6.1-terra"
     assert profile.fallback_provider_id == "codex"
     assert profile.fallback_reasoning_effort == "high"
     assert authority.load_local_profile(
@@ -46,7 +46,7 @@ def test_profile_cannot_substitute_a_model_from_another_route(tmp_path, external
     options = {"route_id": authority.EAAEF_SCOPED_ROUTE_ID} if external else {}
     profile = _profile(tmp_path, **options)
     raw = profile.to_dict()
-    raw["fallback_model_id"] = "gpt-6.1-sol" if external else "gpt-5.6-terra"
+    raw["fallback_model_id"] = "gpt-6.1-terra" if external else "gpt-5.6-terra"
     with pytest.raises(authority.LocalProfileTampered, match="authority bounds"):
         authority._profile_from_raw(raw)
 
@@ -69,5 +69,5 @@ def test_readiness_probe_receives_current_default_pair_before_dispatch(tmp_path,
     assert result == 2
     assert len(observed) == 1
     assert observed[0]["grok_model"] == "grok-4.7"
-    assert observed[0]["codex_model"] == "gpt-6.1-sol"
+    assert observed[0]["codex_model"] == "gpt-6.1-terra"
     assert observed[0]["codex_reasoning_effort"] == "high"

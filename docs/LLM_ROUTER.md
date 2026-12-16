@@ -261,7 +261,28 @@ print(resolve_session("01a0a6e1-88f6-7781-b25f-fdcc17fce794"))
 
 The same allocation schema is exported from the package root (`from ipfs_accelerate_py import generate_text, choose_cli_route, register_api_key, ...`), as MCP tools (`llm_cli_tools_status`, `llm_choose_cli_route`, `llm_migrate_cli_session`, `llm_resolve_session`, `llm_get_allocation_session`, `llm_register_api_key`, `llm_list_api_key_slots`, `llm_bind_session_api_key`, `llm_ensure_cli_tool`, `llm_router_generate_text`, plus `generate_text` / `llm_generate` with `allocation_session_id` and `allocation_path`), and as MCP++ tools through `TrioMCPServer.setup()` / `register_tools()`. MCP responses never include raw API keys, prompts, or credentials.
 
-Unpinned agent-supervisor `llm_router` calls (no provider, or `model_name="auto"`) pick the cheapest Artificial Analysis Intelligence Index v4.3 model that still meets the task-difficulty floor **and** is reachable through a currently available provider. `populate_router_catalog()` writes CLI-discovered models, OpenRouter/Hugging Face Inference API catalogs, and the full cost/intelligence matrix into ModelManager. `api_backends_status()` records API auth, remaining tokens, and DuckDB health the same way `cli_tools_status()` does for CLIs. `allocate_supervisor_endpoint()` then hands a healthy API or CLI provider to `llm_router` when remaining tokens are good. Explicit `provider` + `model_name` pairs, including the production Grok/Codex policy, stay pinned. Snapshot: [Intelligence Index v4.3](https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v4-3).
+### Agent supervisor defaults
+
+The supervisor uses **Grok 4.7** (`grok_cli`, `grok-4.7`) first and **GPT-6.1 Terra**
+(`codex_cli`, `gpt-6.1-terra`) for eligible fallback. There are two paths.
+
+- For implementation work, the ordinary route requires independent evidence of
+  Grok quota exhaustion before Codex may run. An explicit Grok-only task stays
+  on Grok. Profiles with different triggers require their own authorization.
+  A signed Sol profile cannot authorize a Terra run.
+- For ordinary text calls, leave both `provider` and `model_name` unset on
+  `LlmRouterInvocation`. An idempotent call may switch once if the Grok CLI
+  is missing or the router classifies a failure as capacity or transient.
+  Both attempts use the same timeout budget and an exact provider and model.
+  Set `allow_cross_provider_fallback=False` for a single attempt. Usage-bound
+  and session-bound calls never acquire fallback authority from this default.
+
+Explicit provider/model pairs, independent reviews and standalone router
+defaults retain their own settings. To request cost-based selection in the
+supervisor, use `model_name="auto"` or `"efficient"`. The Intelligence Index
+then picks an available model that meets the task difficulty floor.
+
+`populate_router_catalog()` writes CLI-discovered models, OpenRouter/Hugging Face Inference API catalogs, and the full cost/intelligence matrix into ModelManager. `api_backends_status()` records API auth, remaining tokens, and DuckDB health the same way `cli_tools_status()` does for CLIs. `allocate_supervisor_endpoint()` then hands a healthy API or CLI provider to `llm_router` when remaining tokens are good. Explicit `provider` + `model_name` pairs, including the production Grok/Codex policy, stay pinned. Snapshot: [Intelligence Index v4.3](https://artificialanalysis.ai/articles/artificial-analysis-intelligence-index-v4-3).
 
 ## Configuration
 
@@ -279,7 +300,7 @@ secrets to commit:
 | `ipfs_accelerate_py_COPILOT_SDK_MODEL` | Copilot SDK model. |
 | `ipfs_accelerate_py_GEMINI_CLI_CMD` | Gemini CLI command template. |
 | `ipfs_accelerate_py_GROK_CLI_CMD` / `GROK_CLI_CMD` | Grok CLI command or command template. |
-| `ipfs_accelerate_py_GROK_CLI_MODEL` / `GROK_CLI_MODEL` | Grok CLI model; defaults to `grok-4.5` (run `grok models` for the catalog). |
+| `ipfs_accelerate_py_GROK_CLI_MODEL` / `GROK_CLI_MODEL` | Grok CLI model; defaults to `grok-4.7` (run `grok models` for the catalog). |
 | `ipfs_accelerate_py_CLAUDE_CODE_CLI_CMD` | Claude Code command template. |
 | `IPFS_ACCELERATE_MISTRAL_VIBE_CLI_CMD` / `ipfs_accelerate_py_MISTRAL_VIBE_CLI_CMD` | Mistral Vibe command template. |
 | `MISTRAL_API_KEY` or `ipfs_accelerate_py_MISTRAL_API_KEY` | Mistral authentication. |
@@ -739,7 +760,7 @@ from ipfs_accelerate_py import generate_text
 print(generate_text(
     "Explain content addressing in one sentence.",
     provider="grok_cli",
-    model_name="grok-4.5",
+    model_name="grok-4.7",
     max_tokens=128,
 ))
 PY

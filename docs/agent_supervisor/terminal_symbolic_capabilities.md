@@ -362,7 +362,7 @@ The repairs restore bounded checkpoint reads, verified embedding lifetime,
 resource budgets, typed completion/owner contracts, shared preflight storage,
 staged-new-file patch rendering, and custody after failed native START.
 
-Fresh general supervisor routes select `grok-4.7` with guarded `gpt-6.1-sol`
+Fresh general supervisor routes select `grok-4.7` with guarded `gpt-6.1-terra`
 fallback. Fresh signed authorization, runner commands, probes and recovery
 protection agree on that pair. Historical signatures retain their exact old
 model tuple; mixed signed profile/route pairs are rejected. Recovery continues
@@ -560,7 +560,7 @@ and signed fallback overrides retain precedence. The daemon retains native
 streaming, cancellation and process custody; sharing argument construction does
 not imply generic `generate_text` usage accounting. The benchmark worker retains
 its existing side-effecting router dispatch. Defaults remain Grok `grok-4.7`
-with the authorized Codex `gpt-6.1-sol` fallback.
+with the authorized Codex `gpt-6.1-terra` fallback.
 
 Retry seed guidance now survives restart in one bounded artifact bound to the
 exact task revision, namespace and attempt. Recovery and prompt replay share its

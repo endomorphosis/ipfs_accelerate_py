@@ -31,6 +31,7 @@ from typing import Any, Callable, ClassVar, Iterable, Mapping, Sequence, TextIO
 from urllib.parse import unquote, urlsplit
 
 from ...agent_implementation_route import (
+    AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
     current_agent_implementation_read_only_import_scope,
 )
 from ...llm_router import (
@@ -1720,7 +1721,7 @@ def normalize_llm_merge_resolver_command(value: Any) -> str:
 def default_llm_merge_resolver_command() -> str:
     """Return the configured resolver or the packaged agent fallback.
 
-    The packaged route starts exact Grok 4.7 and permits exact Codex Sol 6.1 at
+    The packaged route starts exact Grok 4.7 and permits exact Codex GPT-6.1 Terra at
     medium effort only after that invocation proves quota/balance exhaustion.
     Sealed ordered routes ignore configured command overrides at dispatch.
     """
@@ -2324,7 +2325,7 @@ def _grok_cli_command(
     materializes it to ``--prompt-file`` because the CLI does not take ``-``.
 
     When a trusted system Codex install is resolvable, attach the exact
-    Sol 6.1 fallback argv so a single Grok invocation may fall through only
+    GPT-6.1 Terra fallback argv so a single Grok invocation may fall through only
     after the runner validates the configured failure policy. Codex is never
     attached without that runner-owned authority gate.
     """
@@ -13572,7 +13573,7 @@ class PortalImplementationDaemon(AuthoritativeCompletionMixin):
                     and any(
                         model in item
                         for item in command
-                        for model in ("gpt-5.6-terra", "gpt-6.1-sol")
+                        for model in ("gpt-5.6-terra", "gpt-6.1-sol", AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID)
                     )
                     and any('"high"' in item for item in command)
                 )
@@ -65904,7 +65905,7 @@ class PortalImplementationDaemon(AuthoritativeCompletionMixin):
                     codex=str(codex),
                     workspace_path=workspace_path,
                     codex_context_window=codex_context_window,
-                    model_override=DEFAULT_CODEX_MODEL,
+                    model_override=AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
                     reasoning_effort_override=(
                         DEFAULT_CODEX_REASONING_EFFORT
                     ),
@@ -81992,7 +81993,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help=(
             "Command used for implementation. By default, automatic routing "
             "selects authenticated Grok 4.7. Only a typed durable Grok hard-"
-            "quota latch authorizes a later gpt-6.1-sol Codex attempt with "
+            "quota latch authorizes a later gpt-6.1-terra Codex attempt with "
             "medium reasoning; other Grok failures remain fail closed."
         ),
     )
@@ -82889,7 +82890,7 @@ def _configured_legacy_quota_only_fallback_policy(provider: str) -> str:
         "grok_cli",
         "grok-4.7",
         "codex",
-        "gpt-6.1-sol",
+        AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
         "primary_quota_exhausted",
         "high",
     )
@@ -82916,7 +82917,7 @@ def _grok_codex_agent_route_readiness(*, codex: str) -> Any:
         ),
         codex_model=(
             os.environ.get(_CODEX_MODEL_ENV, "").strip()
-            or "gpt-6.1-sol"
+            or AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
         ),
         codex_reasoning_effort=(
             os.environ.get(_CODEX_REASONING_EFFORT_ENV, "high").strip()

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from .llm_defaults import DEFAULT_CODEX_MODEL
+from .llm_defaults import DEFAULT_GROK_PRIMARY_MODEL, default_supervisor_text_model
 
 from .engine import compact_message
 
@@ -82,13 +82,13 @@ class LlmRouterInvocation:
     """Configuration for one isolated ``llm_router.generate_text`` call."""
 
     repo_root: Path
-    model_name: str = DEFAULT_CODEX_MODEL
+    model_name: str = ""
     provider: Optional[str] = None
     allow_local_fallback: bool = False
     timeout_seconds: int = 300
     max_new_tokens: int = 2048
     max_prompt_chars: int = 60000
-    temperature: float = 0.1
+    temperature: float = 0.0
     backend_env_name: str = "TODO_DAEMON_LLM_BACKEND"
     backend_default: str = "llm_router"
     backend_label: str = "todo daemon LLM backend"
@@ -130,6 +130,10 @@ class LlmRouterInvocation:
     # route. Ordinary callers retain their existing text transport.
     codex_planning_schema: bool = False
 
+    def __post_init__(self) -> None:
+        if not str(self.model_name or "").strip():
+            object.__setattr__(self, "model_name", default_supervisor_text_model(self.provider))
+
 
 @dataclass(frozen=True)
 class LlmChildRequestEnvelope:
@@ -149,7 +153,7 @@ class LlmChildRequestEnvelope:
     provider: str = ""
     timeout_seconds: int = 300
     max_new_tokens: int = 2048
-    temperature: float = 0.1
+    temperature: float = 0.0
     allow_local_fallback: bool = False
     catalog_revision: str = ""
     usage_revision: str = ""
@@ -222,7 +226,7 @@ class LlmChildRequestEnvelope:
             provider=str(payload.get("provider") or ""),
             timeout_seconds=int(payload.get("timeout_seconds") or 300),
             max_new_tokens=int(payload.get("max_new_tokens") or 2048),
-            temperature=float(payload.get("temperature") or 0.1),
+            temperature=float(payload.get("temperature", 0.0)),
             allow_local_fallback=bool(payload.get("allow_local_fallback", False)),
             allow_cross_provider_fallback=bool(
                 payload.get("allow_cross_provider_fallback", False)
@@ -563,13 +567,64 @@ def _env_name(config: LlmRouterInvocation, suffix: str) -> str:
     return f"{config.env_prefix}_{suffix}"
 
 
+
+def _uses_supervisor_defaults(config: LlmRouterInvocation) -> bool:
+    # A caller may already have resolved this invocation before submitting it.
+    # Keep the same two exact attempts even in that case.
+    provider = str(config.provider or "").strip().lower()
+    return config.model_name == DEFAULT_GROK_PRIMARY_MODEL and (
+        not provider or (provider == "grok_cli" and config.allow_cross_provider_fallback is True)
+    )
+
+
+def _supervisor_text_defaults(config: LlmRouterInvocation) -> LlmRouterInvocation:
+    """Select the ordinary pair before provider discovery or cost ranking."""
+    allowed = {name.strip() for name in config.required_effective_providers if name.strip()}
+
+    def permits(provider: str) -> bool:
+        return (
+            provider != config.reject_effective_provider_name
+            and (not allowed or provider in allowed)
+        )
+
+    if not permits("grok_cli"):
+        raise ValueError("Default supervisor route requires permission to use grok_cli")
+    fallback = (
+        _allow_cross_provider_fallback(config)
+        and permits("codex_cli")
+        and config.side_effect_boundary == "idempotent"
+        and _normalize_usage_mode(config.usage_mode) == LLM_USAGE_MODE_OFF
+        and not config.allocation_session_id
+        and not config.allocation_path
+        and not config.lease_id
+        and not config.endpoint_receipt_id
+    )
+    return replace(
+        config,
+        provider="grok_cli",
+        model_name=DEFAULT_GROK_PRIMARY_MODEL,
+        allow_local_fallback=False,
+        allow_cross_provider_fallback=fallback,
+    )
+
+
 def apply_efficient_llm_route(
     config: LlmRouterInvocation,
     *,
     available_providers: Optional[Sequence[str]] = None,
     discover: bool = True,
 ) -> LlmRouterInvocation:
-    """Fill an unpinned invocation from Intelligence Index v4.3 cost/intelligence."""
+    """Default to the supervisor pair. Explicit auto opts into the cost index."""
+    if _uses_supervisor_defaults(config):
+        return _supervisor_text_defaults(config)
+    provider = str(config.provider or "").strip().lower()
+    if provider in {"grok", "grok_cli", "grok-cli"}:
+        # The "grok" alias can otherwise resolve to the xAI API. Bind the CLI
+        # before dispatch when that is the only permitted Grok backend.
+        if "grok_cli" in config.required_effective_providers and "xai" not in config.required_effective_providers:
+            config = replace(config, provider="grok_cli")
+        if config.allow_cross_provider_fallback is None:
+            config = replace(config, allow_cross_provider_fallback=False)
 
     from ipfs_accelerate_py.llm_allocation.intelligence_index import (
         CATALOG_REVISION,
@@ -588,7 +643,7 @@ def apply_efficient_llm_route(
         backend_label=str(config.backend_label or ""),
         env_prefix=str(config.env_prefix or ""),
         available_providers=providers,
-        default_model=DEFAULT_CODEX_MODEL,
+        default_model="",
     )
     if not route.auto_selected:
         return config
@@ -635,7 +690,9 @@ def _prompt_digest(prompt: str) -> str:
     return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 
 
-def _llm_router_child_code(config: LlmRouterInvocation) -> str:
+def _llm_router_child_code(
+    config: LlmRouterInvocation, *, supervisor_defaults: bool = False
+) -> str:
     canonical_source_root = str(_canonical_accelerator_source_root())
     prompt_file_env = _env_name(config, "PROMPT_FILE")
     model_env = _env_name(config, "MODEL_NAME")
@@ -733,7 +790,12 @@ if os.environ.get({planning_schema_env!r}) == "1":
     kwargs["codex_output_schema"], _projection_receipt, planning_validator = selection
     kwargs["allow_local_fallback"] = False
     kwargs["allow_cross_provider_fallback"] = False
-text = llm_router.generate_text(prompt, **kwargs)
+if {supervisor_defaults!r}:
+    text = llm_router._generate_supervisor_default_text(
+        prompt, allow_terra_fallback={_allow_cross_provider_fallback(config)!r}, **kwargs
+    )
+else:
+    text = llm_router.generate_text(prompt, **kwargs)
 reject_provider = os.environ.get({reject_provider_env!r}) or ""
 required_providers = {{
     value.strip()
@@ -840,6 +902,7 @@ def call_llm_router_with_receipt(
             raise ValueError("Codex planning schema requires an explicit Codex provider")
         config = replace(config, allow_local_fallback=False,
                          allow_cross_provider_fallback=False)
+    supervisor_defaults = _uses_supervisor_defaults(config)
     config = apply_efficient_llm_route(config)
     if len(prompt) > config.max_prompt_chars + len(config.prompt_overage_allowance):
         raise RuntimeError(
@@ -905,7 +968,9 @@ def call_llm_router_with_receipt(
             prefix=config.child_file_prefix,
             suffix=".py",
         ) as handle:
-            handle.write(_llm_router_child_code(config))
+            handle.write(_llm_router_child_code(
+                config, supervisor_defaults=supervisor_defaults
+            ))
             child_file = Path(handle.name)
 
         # Import locally so the reusable runtime's todo-daemon compatibility
