@@ -3776,6 +3776,7 @@ class DatabaseTaskSource:
             task_aliases=task_aliases, task_prefix=task_prefix,
             task_shard_count=task_shard_count, task_shard_index=task_shard_index,
             automatic_only=automatic_only,
+            excluded_task_ids=tuple(sorted(completed | blocked)),
         )
         filtered: list[TaskRecord] = []
         for item in selected:
