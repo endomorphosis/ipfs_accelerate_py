@@ -138,6 +138,7 @@ def _open_daemon(
     strict_task_sharding: bool = False,
     task_prefix: str = "",
     max_task_attempts: int = 0,
+    execution_slice_task_cids: tuple[str, ...] = (),
 ) -> DatabaseImplementationDaemon:
     database_path = tmp_path / "control.duckdb"
     coordination_path = tmp_path / "coordination.duckdb"
@@ -194,6 +195,7 @@ def _open_daemon(
         strict_task_sharding=strict_task_sharding,
         task_prefix=task_prefix,
         max_task_attempts=max_task_attempts,
+        execution_slice_task_cids=execution_slice_task_cids,
     )
 
 
@@ -3381,10 +3383,40 @@ def test_runner_builds_database_daemon_without_json_projections(
         assert daemon.state_path is None
         assert daemon.events_path is None
         assert daemon.projections_required() is False
-        daemon.materialize_population(_population(1))
+        # An idle builder check must not dispatch an unbound production task.
+        population = _population(1)
+        population["tasks"][0]["review_only"] = True
+        daemon.materialize_population(population)
         result = daemon.run_once()
         assert result["authority_mode"] == "embedded"
         assert result["markdown_status_writes"] == 0
+        assert result["implementation_result"] is None
+        assert daemon.require_real_execution is True
+        assert daemon.list_running_attempts() == []
+    finally:
+        daemon.close()
+
+
+def test_production_database_runner_refuses_unbound_provider_executor(tmp_path: Path) -> None:
+    args = parse_args([
+        "--task-source-kind", "duckdb", "--authority-mode", "embedded",
+        "--database-path", str(tmp_path / "control.duckdb"),
+        "--state-dir", str(tmp_path / "state"), "--once",
+    ])
+    daemon = build_database_implementation_daemon_from_args(args)
+    try:
+        daemon.materialize_population(_population(1))
+        assert daemon.require_real_execution is True
+        with pytest.raises(DatabaseImplementationAuthorityError, match="no provider executor"):
+            daemon.run_once()
+        attempts = daemon.list_running_attempts()
+        assert len(attempts) == 1
+        attempt = attempts[0]
+        assert daemon.provider_invocation_recorded(
+            attempt.attempt_id, idempotency_key=f"provider:{attempt.attempt_id}"
+        ) is None
+        assert daemon.task_source.get(attempt.task_cid).status == "in_progress"
+        assert daemon.coordinator.get_task_claim(attempt.claim_id).state.value == "accepted"
     finally:
         daemon.close()
 
@@ -3508,6 +3540,7 @@ def test_direct_cli_passes_exact_strict_lane_binding(
             "3",
             "--strict-task-sharding",
             "--once",
+            "--no-implement",
         ]
     )
     assert captured["state_dir"] == state_dir
@@ -3515,6 +3548,7 @@ def test_direct_cli_passes_exact_strict_lane_binding(
     assert captured["task_shard_count"] == 4
     assert captured["task_shard_index"] == 3
     assert captured["strict_task_sharding"] is True
+    assert captured["require_real_execution"] is False
     heartbeat_path = database_daemon_pass_heartbeat_path(
         state_dir=state_dir,
         state_prefix="dqp-lane-3",
@@ -3528,6 +3562,34 @@ def test_direct_cli_passes_exact_strict_lane_binding(
     assert heartbeat["strict_task_sharding"] is True
     assert heartbeat["selection_idle_reason"] == "test"
     assert "implementation_result" not in heartbeat
+
+
+def test_direct_cli_requires_executor_binding_for_production(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon import implementation_daemon as daemon_module
+
+    calls: list[str] = []
+
+    class UnboundDatabaseDaemon:
+        def __init__(self, **_kwargs: object) -> None:
+            pass
+
+        def run_once(self) -> dict[str, object]:
+            calls.append("run_once")
+            pytest.fail("unbound production daemon must not enter a pass")
+
+        def close(self) -> None:
+            calls.append("close")
+
+    monkeypatch.setattr(daemon_module, "DatabaseImplementationDaemon", UnboundDatabaseDaemon)
+    with pytest.raises(RuntimeError, match="does not expose execution callback binding"):
+        daemon_module.main([
+            "--task-source-kind", "duckdb", "--authority-mode", "embedded",
+            "--database-path", str(tmp_path / "control.duckdb"),
+            "--state-dir", str(tmp_path / "state"), "--once", "--implement",
+        ])
+    assert "run_once" not in calls
 
 
 def test_runner_portal_builder_selects_database_daemon(tmp_path: Path) -> None:
@@ -4088,5 +4150,2110 @@ def test_missing_logical_completion_during_enumeration_defers_tick(
         result = daemon.run_once()
         assert result["selection_idle_reason"] == "completion_evidence_unavailable"
         assert result["implementation_result"] is None
+    finally:
+        daemon.close()
+
+
+# Assignment waits are advisory records in the existing execution sidecar.
+# They must never become a second claim, admission, retry, or custody owner.
+def _assignment_wait_records(daemon: DatabaseImplementationDaemon) -> list[dict[str, object]]:
+    rows = daemon._require_connection().execute(
+        "SELECT key, value FROM daemon_execution_metadata "
+        "WHERE key LIKE 'assignment_wait:v1:%' ORDER BY key"
+    ).fetchall()
+    return [{"key": row["key"], "body": json.loads(row["value"])} for row in rows]
+
+
+def _assignment_wait_events(daemon: DatabaseImplementationDaemon) -> list[dict[str, object]]:
+    rows = daemon._require_connection().execute(
+        "SELECT event_type, body_json FROM daemon_execution_events "
+        "WHERE event_type IN ('assignment_needed', 'assignment_owner_required') "
+        "ORDER BY recorded_at_ms, event_id"
+    ).fetchall()
+    return [
+        {"type": row["event_type"], "body": json.loads(row["body_json"])}
+        for row in rows
+    ]
+
+
+def _assert_assignment_wait_grants_nothing(wait: dict[str, object]) -> None:
+    assert wait["dispatch_authorized"] is False
+    assert wait["retries_authorized"] is False
+    assert wait["attempt_budgets_reset"] is False
+    assert isinstance(wait["request_id"], str) and wait["request_id"]
+    assert type(wait["generation"]) is int and wait["generation"] >= 1
+
+
+def test_assignment_wait_deduplicates_idle_and_restart_without_session_authority(
+    tmp_path: Path,
+) -> None:
+    provider_calls: list[str] = []
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path, session="session:assignment-first", provider_calls=provider_calls)
+    try:
+        daemon.materialize_population(population)
+        first_result = daemon.run_once()
+        first = first_result["assignment_wait"]
+        assert first_result["unchanged"] is True
+        assert first_result["write_count"] == 0
+        assert first_result["assignment_wait_write_count"] == 1
+        _assert_assignment_wait_grants_nothing(first)
+        assert first["status"] == "awaiting_assignment"
+        assert first["reason"] == "no_ready_tasks"
+        assert first["generation"] == 1
+        assert first["event_created"] is True
+
+        repeated = daemon.run_once()["assignment_wait"]
+        assert repeated["request_id"] == first["request_id"]
+        assert repeated["generation"] == first["generation"]
+        assert repeated["event_created"] is False
+        assert len(_assignment_wait_events(daemon)) == 1
+        records = _assignment_wait_records(daemon)
+        assert len(records) == 1
+        assert records[0]["body"]["schema"] == "database-assignment-wait/v1"
+        assert records[0]["body"]["request_id"] == first["request_id"]
+    finally:
+        daemon.close()
+
+    replacement = _open_daemon(
+        tmp_path, session="session:assignment-replacement", provider_calls=provider_calls
+    )
+    try:
+        after_restart = replacement.run_once()["assignment_wait"]
+        _assert_assignment_wait_grants_nothing(after_restart)
+        assert after_restart["request_id"] == first["request_id"]
+        assert after_restart["generation"] == 1
+        assert after_restart["event_created"] is False
+        assert len(_assignment_wait_records(replacement)) == 1
+        assert len(_assignment_wait_events(replacement)) == 1
+        assert provider_calls == []
+        assert replacement.list_running_attempts() == []
+        assert replacement.task_source.get("task:cid:001").status == "ready"
+    finally:
+        replacement.close()
+
+
+def test_assignment_wait_runner_consumes_new_authorized_work_once_through_real_claim(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import logging
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        ImplementationDaemonRunContext,
+        run_portal_implementation_daemon_loop,
+    )
+
+    provider_calls: list[str] = []
+    effect_calls: list[str] = []
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(
+        tmp_path,
+        session="session:assignment-runner",
+        provider_calls=provider_calls,
+        effect_calls=effect_calls,
+    )
+    daemon.materialize_population(population)
+    parsed = SimpleNamespace(once=False, interval=300)
+    results: list[dict[str, object]] = []
+    waits: list[float] = []
+    original_run_once = daemon.run_once
+
+    def recorded_run_once() -> dict[str, object]:
+        result = original_run_once()
+        results.append(result)
+        return result
+
+    def new_authorized_work_arrives(*, timeout: float) -> None:
+        waits.append(timeout)
+        assert provider_calls == []
+        assert len(_assignment_wait_events(daemon)) == 1
+        # The ordinary task source receives a separate ready task. The
+        # advisory wait record neither creates nor authorizes this row.
+        successor_population = _population(2)
+        successor_population["tasks"][0]["review_only"] = True
+        daemon.materialize_population(successor_population)
+        parsed.once = True
+
+    monkeypatch.setattr(daemon, "run_once", recorded_run_once)
+    monkeypatch.setattr(daemon, "wait_for_wake", new_authorized_work_arrives)
+    context = ImplementationDaemonRunContext(
+        parsed=parsed,
+        state_path=tmp_path / "unused-state.json",
+        strategy_path=tmp_path / "unused-strategy.json",
+        events_path=tmp_path / "unused-events.jsonl",
+    )
+    try:
+        run_portal_implementation_daemon_loop(
+            daemon, context, logger=logging.getLogger("assignment-wait-real-daemon")
+        )
+        assert len(results) == 2
+        assert waits == [300]
+        assert results[0]["assignment_wait"]["status"] == "awaiting_assignment"
+        assert results[1]["claimed_task_cid"] == "task:cid:002"
+        assert results[1]["assignment_wait"]["status"] == "progress_observed"
+        _assert_assignment_wait_grants_nothing(results[1]["assignment_wait"])
+        assert provider_calls == ["task:cid:002"]
+        assert effect_calls == ["task:cid:002"]
+    finally:
+        daemon.close()
+
+    replacement = _open_daemon(tmp_path, session="session:assignment-post-progress")
+    try:
+        task = replacement.task_source.get("task:cid:002")
+        assert task is not None and task.status == "completed"
+        claim = replacement.coordinator.get_task_claim(results[1]["claim_id"])
+        assert claim is not None and claim.state.value == "released"
+        next_idle = replacement.run_once()["assignment_wait"]
+        assert next_idle["status"] == "awaiting_assignment"
+        assert next_idle["generation"] == 2
+        assert next_idle["request_id"] != results[0]["assignment_wait"]["request_id"]
+        assert next_idle["event_created"] is True
+        assert len(_assignment_wait_events(replacement)) == 2
+        assert replacement.run_once()["assignment_wait"]["event_created"] is False
+        assert len(_assignment_wait_events(replacement)) == 2
+        assert provider_calls == ["task:cid:002"]
+    finally:
+        replacement.close()
+
+
+@pytest.mark.parametrize("exclusion", ["manual", "review_only", "unschedulable", "out_of_lane", "blocked"])
+def test_assignment_wait_never_turns_an_ineligible_row_into_an_admission(
+    tmp_path: Path,
+    exclusion: str,
+) -> None:
+    provider_calls: list[str] = []
+    effect_calls: list[str] = []
+    population = _population(1)
+    task = population["tasks"][0]
+    if exclusion == "manual":
+        task["completion"] = "manual"
+    elif exclusion == "review_only":
+        task["review_only"] = True
+    elif exclusion == "unschedulable":
+        task["is_schedulable"] = False
+    elif exclusion == "blocked":
+        task["status"] = "blocked"
+    daemon = _open_daemon(
+        tmp_path,
+        session="session:assignment-excluded",
+        provider_calls=provider_calls,
+        effect_calls=effect_calls,
+        task_prefix="OTHER-" if exclusion == "out_of_lane" else "",
+    )
+    try:
+        daemon.materialize_population(population)
+        before = daemon.task_source.get("task:cid:001")
+        result = daemon.run_once()
+        wait = result["assignment_wait"]
+        _assert_assignment_wait_grants_nothing(wait)
+        assert wait["status"] == "awaiting_assignment"
+        assert result["implementation_result"] is None
+        assert daemon.task_source.get("task:cid:001") == before
+        assert daemon.list_running_attempts() == []
+        assert provider_calls == effect_calls == []
+        assert len(_assignment_wait_events(daemon)) == 1
+    finally:
+        daemon.close()
+
+
+def test_assignment_wait_pause_is_owner_request_and_does_not_claim_ready_work(
+    tmp_path: Path,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    try:
+        daemon.materialize_population(_population(1))
+        daemon._native_dispatch_control = SimpleNamespace(
+            reconciliation_started=lambda: None,
+            before_claim=lambda: {
+                "new_dispatch_permitted": False,
+                "reason": "native_dispatch_paused",
+            },
+        )
+        first = daemon.run_once()["assignment_wait"]
+        _assert_assignment_wait_grants_nothing(first)
+        assert first["status"] == "awaiting_owner"
+        assert first["reason"] == "native_dispatch_paused"
+        assert first["event_created"] is True
+        repeated = daemon.run_once()["assignment_wait"]
+        assert repeated["request_id"] == first["request_id"]
+        assert repeated["event_created"] is False
+        events = _assignment_wait_events(daemon)
+        assert [event["type"] for event in events] == ["assignment_owner_required"]
+        assert daemon.task_source.get("task:cid:001").status == "ready"
+        assert daemon.list_running_attempts() == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_wait_missing_completion_retains_exact_claim_and_attempt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.merge.database_coordination import (
+        DatabaseCoordinationNotReadyError,
+    )
+
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    try:
+        daemon.materialize_population(_population(1))
+        attempt = daemon.claim_next()
+        assert attempt is not None
+        original_claim = daemon.coordinator.get_task_claim(attempt.claim_id)
+        original_task = daemon.task_source.get(attempt.task_cid)
+
+        def missing_completion(**_kwargs: object) -> list[dict[str, object]]:
+            raise DatabaseCoordinationNotReadyError(
+                f"task {attempt.task_cid} has no logical completion to settle",
+                evidence={
+                    "task_cid": attempt.task_cid,
+                    "claim_id": attempt.claim_id,
+                    "attempt_id": attempt.attempt_id,
+                    "reason": "completion_missing",
+                },
+            )
+
+        monkeypatch.setattr(
+            daemon.coordinator, "list_unsettled_task_completions", missing_completion
+        )
+        first_result = daemon.run_once()
+        first = first_result["assignment_wait"]
+        _assert_assignment_wait_grants_nothing(first)
+        assert first["status"] == "awaiting_owner"
+        assert first["reason"] == "completion_missing"
+        assert first_result["selection_idle_reason"] == "completion_evidence_unavailable"
+        assert first_result["unchanged"] is None
+        assert first_result["attempt_consumed"] == "unknown"
+        assert first_result["provider_dispatched"] == "unknown"
+        assert "write_count" not in first_result
+        assert first_result["assignment_wait_write_count"] == 1
+        repeated = daemon.run_once()["assignment_wait"]
+        assert repeated["request_id"] == first["request_id"]
+        assert repeated["event_created"] is False
+        assert [event["type"] for event in _assignment_wait_events(daemon)] == ["assignment_owner_required"]
+        assert daemon.get_attempt(attempt.attempt_id) == attempt
+        assert daemon.coordinator.get_task_claim(attempt.claim_id) == original_claim
+        assert daemon.task_source.get(attempt.task_cid) == original_task
+        assert original_claim is not None and original_claim.state.value == "accepted"
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_wait_new_owner_reason_creates_one_successor_generation(
+    tmp_path: Path,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(population)
+        regular = daemon.run_once()["assignment_wait"]
+        daemon._native_dispatch_control = SimpleNamespace(
+            reconciliation_started=lambda: None,
+            before_claim=lambda: {
+                "new_dispatch_permitted": False,
+                "reason": "native_dispatch_paused",
+            },
+        )
+        held = daemon.run_once()["assignment_wait"]
+        _assert_assignment_wait_grants_nothing(held)
+        assert held["status"] == "awaiting_owner"
+        assert held["generation"] == regular["generation"] + 1
+        assert held["request_id"] != regular["request_id"]
+        assert held["event_created"] is True
+        assert daemon.run_once()["assignment_wait"]["event_created"] is False
+        events = _assignment_wait_events(daemon)
+        assert sorted(event["type"] for event in events) == ["assignment_needed", "assignment_owner_required"]
+        assert len(_assignment_wait_records(daemon)) == 1
+        assert daemon.list_running_attempts() == []
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("field", [
+    "dispatch_authorized", "retries_authorized", "attempt_budgets_reset",
+    "goal_mutation_authorized", "custody_release_authorized",
+])
+def test_assignment_wait_rejects_tampered_authority_flags_without_using_them(
+    tmp_path: Path,
+    field: str,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    try:
+        daemon.materialize_population(population)
+        daemon.run_once()
+        saved = _assignment_wait_records(daemon)[0]
+        tampered = {**saved["body"], field: True}
+        daemon._require_connection().execute(
+            "UPDATE daemon_execution_metadata SET value = ? WHERE key = ?",
+            [json.dumps(tampered, sort_keys=True), saved["key"]],
+        )
+        with pytest.raises(DatabaseImplementationAuthorityError):
+            daemon.run_once()
+        assert _assignment_wait_records(daemon)[0]["body"] == tampered
+        assert len(_assignment_wait_events(daemon)) == 1
+        assert daemon.list_running_attempts() == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_wait_event_failure_rolls_back_metadata_before_next_pass(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    try:
+        daemon.materialize_population(population)
+        connection = daemon._require_connection()
+
+        class EventWriteFailed(RuntimeError):
+            pass
+
+        class FailingAssignmentEventConnection:
+            def execute(self, statement: str, *args: object, **kwargs: object) -> object:
+                if "INSERT INTO daemon_execution_events" in statement:
+                    parameters = args[0] if args else ()
+                    if any(value == "assignment_needed" for value in parameters):
+                        raise EventWriteFailed("assignment request event write failed")
+                return connection.execute(statement, *args, **kwargs)
+
+            def __getattr__(self, name: str) -> object:
+                return getattr(connection, name)
+
+        with monkeypatch.context() as patch:
+            proxy = FailingAssignmentEventConnection()
+            patch.setattr(daemon, "_require_connection", lambda: proxy)
+            with pytest.raises(EventWriteFailed):
+                daemon.run_once()
+
+        assert _assignment_wait_records(daemon) == []
+        assert _assignment_wait_events(daemon) == []
+        successful = daemon.run_once()["assignment_wait"]
+        assert successful["generation"] == 1
+        assert successful["event_created"] is True
+        assert len(_assignment_wait_events(daemon)) == 1
+        assert daemon.list_running_attempts() == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_wait_recovery_lease_hold_keeps_exact_custody(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    try:
+        daemon.materialize_population(_population(1))
+        attempt = daemon.claim_next()
+        assert attempt is not None
+        claim_before = daemon.coordinator.get_task_claim(attempt.claim_id)
+        task_before = daemon.task_source.get(attempt.task_cid)
+        monkeypatch.setattr(
+            daemon,
+            "_task_recovery_lease",
+            lambda _task_cid: SimpleNamespace(
+                blocked=True,
+                reason="lease_held",
+                reason_codes=("lease_held",),
+                retry_after_seconds=45.0,
+                expires_at=None,
+            ),
+        )
+        result = daemon.run_once()
+        wait = result["assignment_wait"]
+        _assert_assignment_wait_grants_nothing(wait)
+        assert wait["status"] == "awaiting_owner"
+        assert wait["reason"] == "lease_held"
+        assert result["next_wake_after_seconds"] == 45.0
+        assert daemon.get_attempt(attempt.attempt_id) == attempt
+        assert daemon.coordinator.get_task_claim(attempt.claim_id) == claim_before
+        assert daemon.task_source.get(attempt.task_cid) == task_before
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+
+def _assignment_notification_events(daemon: DatabaseImplementationDaemon) -> list[dict[str, object]]:
+    rows = daemon._require_connection().execute(
+        "SELECT body_json FROM daemon_execution_events "
+        "WHERE event_type = 'assignment_request_acknowledged' "
+        "ORDER BY recorded_at_ms, event_id"
+    ).fetchall()
+    return [json.loads(row["body_json"]) for row in rows]
+
+
+def _assert_assignment_ack_grants_nothing(acknowledgement: dict[str, object]) -> None:
+    assert acknowledgement["dispatch_authorized"] is False
+    assert acknowledgement["retries_authorized"] is False
+    assert acknowledgement["attempt_budgets_reset"] is False
+
+
+def _assignment_notification_context(tmp_path: Path, *, once: bool = True, revalidation_only: bool = False):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        ImplementationDaemonRunContext,
+    )
+
+    return ImplementationDaemonRunContext(
+        parsed=SimpleNamespace(
+            once=once,
+            interval=37.0,
+            manual_completion_authority_revalidation_only=revalidation_only,
+            daemon_hook_timeout_seconds=30.0,
+        ),
+        state_path=tmp_path / "unused-assignment-state.json",
+        strategy_path=tmp_path / "unused-assignment-strategy.json",
+        events_path=tmp_path / "assignment-hook-events.jsonl",
+    )
+
+
+def _assignment_notification_hook(callback):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        DaemonLoopHook,
+    )
+
+    return DaemonLoopHook("assignment_needed", "assignment notification: %s", callback)
+
+
+def _run_assignment_notification_loop(daemon, context, *, hooks=()):
+    import logging
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        run_portal_implementation_daemon_loop,
+    )
+
+    return run_portal_implementation_daemon_loop(
+        daemon, context, logger=logging.getLogger("assignment-notification-integration"), hooks=hooks
+    )
+
+
+@pytest.mark.parametrize("disposition", ["recorded", "no_authorized_work"])
+def test_assignment_notification_ack_suppresses_redelivery_across_restart(
+    tmp_path: Path,
+    disposition: str,
+) -> None:
+    provider_calls: list[str] = []
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path, session="session:notify-first", provider_calls=provider_calls)
+    delivered_ids: list[str] = []
+
+    def notify(context):
+        request = context.assignment_request
+        _assert_assignment_wait_grants_nothing(request)
+        assert request["status"] == "awaiting_assignment"
+        delivered_ids.append(request["request_id"])
+        return {"request_id": request["request_id"], "disposition": disposition}
+
+    try:
+        daemon.materialize_population(population)
+        _run_assignment_notification_loop(
+            daemon, _assignment_notification_context(tmp_path), hooks=(_assignment_notification_hook(notify),)
+        )
+    finally:
+        daemon.close()
+
+    replacement = _open_daemon(tmp_path, session="session:notify-restarted", provider_calls=provider_calls)
+    try:
+        saved = _assignment_wait_records(replacement)[0]["body"]
+        assert saved["status"] == "awaiting_assignment"
+        assert saved["delivery"]["schema"] == "database-assignment-notification-ack/v1"
+        assert saved["delivery"]["request_id"] == delivered_ids[0]
+        assert saved["delivery"]["disposition"] == disposition
+        assert len(_assignment_notification_events(replacement)) == 1
+        _run_assignment_notification_loop(
+            replacement,
+            _assignment_notification_context(tmp_path),
+            hooks=(_assignment_notification_hook(notify),),
+        )
+        assert len(delivered_ids) == 1
+        assert provider_calls == []
+    finally:
+        replacement.close()
+
+    observer = _open_daemon(tmp_path, session="session:notify-observe")
+    try:
+        assert len(_assignment_notification_events(observer)) == 1
+        assert len(_assignment_wait_events(observer)) == 1
+        assert observer.task_source.get("task:cid:001").status == "ready"
+        assert observer.list_running_attempts() == []
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_new_task_uses_normal_claim_after_hook_ack(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_calls: list[str] = []
+    effect_calls: list[str] = []
+    daemon = _open_daemon(
+        tmp_path, session="session:notify-author", provider_calls=provider_calls, effect_calls=effect_calls
+    )
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon.materialize_population(population)
+    context = _assignment_notification_context(tmp_path, once=False)
+    notified: list[str] = []
+    observed_results: list[dict[str, object]] = []
+    original_run_once = daemon.run_once
+
+    def recorded_pass():
+        result = original_run_once()
+        observed_results.append(result)
+        return result
+
+    def authorized_author(notification_context):
+        request = notification_context.assignment_request
+        notified.append(request["request_id"])
+        assert provider_calls == effect_calls == []
+        # This test author has an independent task-source fixture authority;
+        # notification acknowledgement itself supplies no such authority.
+        successor = _population(2)
+        successor["tasks"][0]["review_only"] = True
+        daemon.materialize_population(successor)
+        return {"request_id": request["request_id"], "disposition": "recorded"}
+
+    waits: list[float] = []
+
+    def next_pass(*, timeout):
+        waits.append(timeout)
+        context.parsed.once = True
+
+    monkeypatch.setattr(daemon, "run_once", recorded_pass)
+    monkeypatch.setattr(daemon, "wait_for_wake", next_pass)
+    try:
+        _run_assignment_notification_loop(
+            daemon, context, hooks=(_assignment_notification_hook(authorized_author),)
+        )
+        assert len(notified) == 1
+        assert waits == [37.0]
+        assert len(observed_results) == 2
+        assert observed_results[1]["claimed_task_cid"] == "task:cid:002"
+        assert observed_results[1]["assignment_wait"]["status"] == "progress_observed"
+        assert provider_calls == ["task:cid:002"]
+        assert effect_calls == ["task:cid:002"]
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(tmp_path, session="session:notify-author-observe")
+    try:
+        claim = observer.coordinator.get_task_claim(observed_results[1]["claim_id"])
+        assert claim is not None and claim.state.value == "released"
+        assert observer.task_source.get("task:cid:002").status == "completed"
+        assert len(_assignment_notification_events(observer)) == 1
+        assert observer.run_once()["assignment_wait"]["generation"] == 2
+        assert _assignment_wait_records(observer)[0]["body"].get("delivery") is None
+        assert provider_calls == ["task:cid:002"]
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_snapshot_is_recursively_immutable_and_phase_scoped(
+    tmp_path: Path,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import DaemonLoopHook
+
+    daemon = _open_daemon(tmp_path)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    observed: list[tuple[str, object]] = []
+
+    def before(context):
+        observed.append(("before", context.assignment_request))
+
+    def after(context):
+        observed.append(("after", context.assignment_request))
+
+    def notify(context):
+        request = context.assignment_request
+        request_id = request["request_id"]
+        with pytest.raises(TypeError):
+            request["request_id"] = "forged"
+        with pytest.raises(TypeError):
+            request["lane"]["task_prefix"] = "OTHER-"
+        with pytest.raises((AttributeError, TypeError)):
+            request["frontier"]["quarantined_task_cids"].append("forged-task")
+        assert request["request_id"] == request_id
+        observed.append(("assignment_needed", request_id))
+        return {"request_id": request_id, "disposition": "recorded"}
+
+    try:
+        daemon.materialize_population(population)
+        _run_assignment_notification_loop(
+            daemon,
+            _assignment_notification_context(tmp_path),
+            hooks=(
+                DaemonLoopHook("before", "before: %s", before),
+                _assignment_notification_hook(notify),
+                DaemonLoopHook("after", "after: %s", after),
+            ),
+        )
+        assert [(phase, value) for phase, value in observed if phase != "assignment_needed"] == [
+            ("before", None), ("after", None)
+        ]
+        assert len([phase for phase, _value in observed if phase == "assignment_needed"]) == 1
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("failure", ["missing", "wrong_id", "bad_disposition", "extra_field", "not_dict", "exception", "timeout"])
+def test_assignment_notification_failure_keeps_pending_and_reuses_bounded_wait(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon.materialize_population(population)
+    context = _assignment_notification_context(tmp_path, once=False)
+    if failure == "timeout":
+        context.parsed.daemon_hook_timeout_seconds = 0.01
+    notified: list[str] = []
+    waits: list[float] = []
+
+    def notify(notification_context):
+        request_id = notification_context.assignment_request["request_id"]
+        notified.append(request_id)
+        if failure == "missing":
+            return None
+        if failure == "wrong_id":
+            return {"request_id": "a" * 64, "disposition": "recorded"}
+        if failure == "bad_disposition":
+            return {"request_id": request_id, "disposition": "grant_execution"}
+        if failure == "extra_field":
+            return {"request_id": request_id, "disposition": "recorded", "dispatch_authorized": True}
+        if failure == "not_dict":
+            return request_id
+        if failure == "exception":
+            raise ConnectionError("temporary assignment delivery failure")
+        time.sleep(0.1)  # Existing runner timeout interrupts this notification only.
+        pytest.fail("assignment notification timeout was not enforced")
+
+    def next_pass(*, timeout):
+        waits.append(timeout)
+        context.parsed.once = True
+
+    monkeypatch.setattr(daemon, "wait_for_wake", next_pass)
+    try:
+        if failure in {"exception", "timeout"}:
+            _run_assignment_notification_loop(
+                daemon, context, hooks=(_assignment_notification_hook(notify),)
+            )
+            assert len(notified) == 2
+            assert notified[0] == notified[1]
+            assert waits == [37.0]
+        else:
+            with pytest.raises(ValueError):
+                _run_assignment_notification_loop(
+                    daemon, context, hooks=(_assignment_notification_hook(notify),)
+                )
+            assert len(notified) == 1
+            assert waits == []
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(tmp_path)
+    try:
+        saved = _assignment_wait_records(observer)[0]["body"]
+        assert saved["status"] == "awaiting_assignment"
+        assert saved["request_id"] == notified[0]
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(observer) == []
+        assert len(_assignment_wait_events(observer)) == 1
+        assert observer.list_running_attempts() == []
+        assert observer.task_source.get("task:cid:001").status == "ready"
+    finally:
+        observer.close()
+
+
+@pytest.mark.parametrize("suppression", ["no_hook", "owner_wait", "revalidation_only"])
+def test_assignment_notification_suppression_never_grants_or_acknowledges(
+    tmp_path: Path,
+    suppression: str,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    calls: list[str] = []
+
+    def notify(context):
+        calls.append(context.assignment_request["request_id"])
+        pytest.fail("suppressed assignment notification was delivered")
+
+    try:
+        daemon.materialize_population(population)
+        if suppression == "owner_wait":
+            daemon._native_dispatch_control = SimpleNamespace(
+                reconciliation_started=lambda: None,
+                before_claim=lambda: {"new_dispatch_permitted": False, "reason": "native_dispatch_paused"},
+            )
+        _run_assignment_notification_loop(
+            daemon,
+            _assignment_notification_context(tmp_path, revalidation_only=suppression == "revalidation_only"),
+            hooks=() if suppression == "no_hook" else (_assignment_notification_hook(notify),),
+        )
+        assert calls == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(tmp_path)
+    try:
+        saved = _assignment_wait_records(observer)[0]["body"]
+        expected_status = "awaiting_owner" if suppression == "owner_wait" else "awaiting_assignment"
+        assert saved["status"] == expected_status
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(observer) == []
+        assert observer.list_running_attempts() == []
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_duplicate_owner_registration_refuses_before_pass(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    callbacks: list[str] = []
+    passes: list[str] = []
+
+    def notify(context):
+        callbacks.append("unexpected")
+        return {"request_id": context.assignment_request["request_id"], "disposition": "recorded"}
+
+    def forbidden_pass():
+        passes.append("unexpected")
+        pytest.fail("multiple assignment owners reached daemon.run_once")
+
+    monkeypatch.setattr(daemon, "run_once", forbidden_pass)
+    try:
+        with pytest.raises(ValueError):
+            _run_assignment_notification_loop(
+                daemon,
+                _assignment_notification_context(tmp_path),
+                hooks=(_assignment_notification_hook(notify), _assignment_notification_hook(notify)),
+            )
+        assert callbacks == passes == []
+        assert _assignment_wait_records(daemon) == []
+        assert _assignment_notification_events(daemon) == []
+    finally:
+        daemon.close()
+
+
+def _assignment_ack_refusal_errors():
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon import (
+        DatabaseImplementationConflictError,
+    )
+
+    return (DatabaseImplementationAuthorityError, DatabaseImplementationConflictError, ValueError)
+
+
+def test_assignment_notification_ack_is_durable_idempotent_and_not_task_progress(
+    tmp_path: Path,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(population)
+        request = daemon.run_once()["assignment_wait"]
+        task_before = daemon.task_source.get("task:cid:001")
+        first = daemon.acknowledge_assignment_request(request["request_id"], disposition="recorded")
+        _assert_assignment_ack_grants_nothing(first)
+        assert first["newly_recorded"] is True
+        assert first["delivery"]["schema"] == "database-assignment-notification-ack/v1"
+        assert first["delivery"]["request_id"] == request["request_id"]
+        assert first["delivery"]["disposition"] == "recorded"
+        repeated = daemon.acknowledge_assignment_request(request["request_id"], disposition="recorded")
+        _assert_assignment_ack_grants_nothing(repeated)
+        assert repeated["delivery"] == first["delivery"]
+        assert repeated["newly_recorded"] is False
+        assert len(_assignment_notification_events(daemon)) == 1
+        assert len(_assignment_wait_events(daemon)) == 1
+        assert daemon.task_source.get("task:cid:001") == task_before
+        assert daemon.list_running_attempts() == []
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["status"] == "awaiting_assignment"
+        assert saved["generation"] == request["generation"]
+        assert saved["request_id"] == request["request_id"]
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.acknowledge_assignment_request(request["request_id"], disposition="no_authorized_work")
+        assert len(_assignment_notification_events(daemon)) == 1
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_ack_rejects_stale_generation_and_owner_wait(
+    tmp_path: Path,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(population)
+        old = daemon.run_once()["assignment_wait"]
+        daemon._native_dispatch_control = SimpleNamespace(
+            reconciliation_started=lambda: None,
+            before_claim=lambda: {"new_dispatch_permitted": False, "reason": "native_dispatch_paused"},
+        )
+        current = daemon.run_once()["assignment_wait"]
+        assert current["generation"] == old["generation"] + 1
+        assert current["status"] == "awaiting_owner"
+        for refused_id in (old["request_id"], current["request_id"], "b" * 64):
+            with pytest.raises(_assignment_ack_refusal_errors()):
+                daemon.acknowledge_assignment_request(refused_id)
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["request_id"] == current["request_id"]
+        assert saved["status"] == "awaiting_owner"
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(daemon) == []
+        assert daemon.list_running_attempts() == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_ack_rejects_another_lane_request(
+    tmp_path: Path,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path, task_prefix="DQP-")
+    try:
+        daemon.materialize_population(population)
+        request_id = daemon.run_once()["assignment_wait"]["request_id"]
+    finally:
+        daemon.close()
+
+    other_lane = _open_daemon(tmp_path, task_prefix="OTHER-")
+    try:
+        other_request = other_lane.run_once()["assignment_wait"]
+        assert other_request["request_id"] != request_id
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            other_lane.acknowledge_assignment_request(request_id)
+        assert _assignment_notification_events(other_lane) == []
+        assert len(_assignment_wait_records(other_lane)) == 2
+    finally:
+        other_lane.close()
+
+
+def test_assignment_notification_ack_rejects_closed_progress_request(
+    tmp_path: Path,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    try:
+        daemon.materialize_population(population)
+        request = daemon.run_once()["assignment_wait"]
+        successor = _population(2)
+        successor["tasks"][0]["review_only"] = True
+        daemon.materialize_population(successor)
+        assert daemon.run_once()["assignment_wait"]["status"] == "progress_observed"
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.acknowledge_assignment_request(request["request_id"])
+        assert _assignment_notification_events(daemon) == []
+        assert _assignment_wait_records(daemon)[0]["body"]["status"] == "progress_observed"
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("field", ["dispatch_authorized", "retries_authorized", "attempt_budgets_reset"])
+def test_assignment_notification_ack_revalidates_stored_negative_authority(
+    tmp_path: Path,
+    field: str,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(population)
+        request_id = daemon.run_once()["assignment_wait"]["request_id"]
+        saved = _assignment_wait_records(daemon)[0]
+        tampered = {**saved["body"], field: True}
+        daemon._require_connection().execute(
+            "UPDATE daemon_execution_metadata SET value = ? WHERE key = ?",
+            [json.dumps(tampered, sort_keys=True), saved["key"]],
+        )
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.acknowledge_assignment_request(request_id)
+        assert _assignment_notification_events(daemon) == []
+        assert _assignment_wait_records(daemon)[0]["body"] == tampered
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_callback_does_not_catch_or_retry_provider_failure(
+    tmp_path: Path,
+) -> None:
+    class ProviderFailure(RuntimeError):
+        pass
+
+    calls: list[str] = []
+
+    def provider(attempt):
+        calls.append(attempt.task_cid)
+        raise ProviderFailure("original provider failure remains owned by its caller")
+
+    daemon = _open_daemon(tmp_path, provider_fn=provider)
+    notified: list[str] = []
+
+    def notify(context):
+        notified.append(context.assignment_request["request_id"])
+        return {"request_id": notified[-1], "disposition": "recorded"}
+
+    try:
+        daemon.materialize_population(_population(1))
+        with pytest.raises(ProviderFailure):
+            _run_assignment_notification_loop(
+                daemon, _assignment_notification_context(tmp_path), hooks=(_assignment_notification_hook(notify),)
+            )
+        assert calls == ["task:cid:001"]
+        assert notified == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_ack_storage_failure_rolls_back_delivery_and_event(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(population)
+        request_id = daemon.run_once()["assignment_wait"]["request_id"]
+        before = _assignment_wait_records(daemon)[0]["body"]
+        connection = daemon._require_connection()
+
+        class AckStorageFailed(RuntimeError):
+            pass
+
+        class FailingAckEventConnection:
+            def execute(self, statement, *args, **kwargs):
+                if "INSERT INTO daemon_execution_events" in statement:
+                    parameters = args[0] if args else ()
+                    if any(value == "assignment_request_acknowledged" for value in parameters):
+                        raise AckStorageFailed("acknowledgement event failed after metadata write")
+                return connection.execute(statement, *args, **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(connection, name)
+
+        with monkeypatch.context() as patch:
+            proxy = FailingAckEventConnection()
+            patch.setattr(daemon, "_require_connection", lambda: proxy)
+            with pytest.raises(AckStorageFailed):
+                daemon.acknowledge_assignment_request(request_id)
+
+        assert _assignment_wait_records(daemon)[0]["body"] == before
+        assert _assignment_notification_events(daemon) == []
+        retry = daemon.acknowledge_assignment_request(request_id)
+        assert retry["newly_recorded"] is True
+        assert len(_assignment_notification_events(daemon)) == 1
+        assert daemon.list_running_attempts() == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_callback_before_ack_failure_redelivers_same_id_idempotently(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_calls: list[str] = []
+    first = _open_daemon(tmp_path, session="session:notify-crash-first", provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    first.materialize_population(population)
+    notified: list[str] = []
+    current_owner = [first]
+
+    def idempotent_author(context):
+        notified.append(context.assignment_request["request_id"])
+        # This deterministic existing-source row is an independently
+        # authorized draft; acknowledgement grants no executable work.
+        draft = _population(2)
+        draft["tasks"][0]["review_only"] = True
+        draft["tasks"][1]["status"] = "blocked"
+        current_owner[0].materialize_population(draft)
+        return {"request_id": notified[-1], "disposition": "recorded"}
+
+    original_ack = first.acknowledge_assignment_request
+
+    class AckNotCommitted(RuntimeError):
+        pass
+
+    def fail_before_ack_commit(*_args, **_kwargs):
+        raise AckNotCommitted("owner closed after callback, before durable acknowledgement")
+
+    monkeypatch.setattr(first, "acknowledge_assignment_request", fail_before_ack_commit)
+    try:
+        with pytest.raises(AckNotCommitted):
+            _run_assignment_notification_loop(
+                first,
+                _assignment_notification_context(tmp_path),
+                hooks=(_assignment_notification_hook(idempotent_author),),
+            )
+    finally:
+        first.close()
+        monkeypatch.setattr(first, "acknowledge_assignment_request", original_ack)
+
+    replacement = _open_daemon(tmp_path, session="session:notify-crash-replacement", provider_calls=provider_calls)
+    current_owner[0] = replacement
+    try:
+        assert _assignment_wait_records(replacement)[0]["body"].get("delivery") is None
+        assert _assignment_notification_events(replacement) == []
+        _run_assignment_notification_loop(
+            replacement,
+            _assignment_notification_context(tmp_path),
+            hooks=(_assignment_notification_hook(idempotent_author),),
+        )
+        assert len(notified) == 2 and notified[0] == notified[1]
+        assert provider_calls == []
+    finally:
+        replacement.close()
+
+    observer = _open_daemon(tmp_path)
+    try:
+        tasks = observer.task_source.list_tasks(limit=10).tasks
+        assert {task.task_cid for task in tasks} == {"task:cid:001", "task:cid:002"}
+        assert observer.task_source.get("task:cid:002").status == "blocked"
+        assert len(_assignment_notification_events(observer)) == 1
+        assert len(_assignment_wait_events(observer)) == 1
+        assert observer.list_running_attempts() == []
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_ack_rejects_owner_status_relabel_without_new_frontier(
+    tmp_path: Path,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(_population(1))
+        daemon._native_dispatch_control = SimpleNamespace(
+            reconciliation_started=lambda: None,
+            before_claim=lambda: {"new_dispatch_permitted": False, "reason": "native_dispatch_paused"},
+        )
+        request_id = daemon.run_once()["assignment_wait"]["request_id"]
+        saved = _assignment_wait_records(daemon)[0]
+        assert saved["body"]["status"] == "awaiting_owner"
+        tampered = {**saved["body"], "status": "awaiting_assignment"}
+        daemon._require_connection().execute(
+            "UPDATE daemon_execution_metadata SET value = ? WHERE key = ?",
+            [json.dumps(tampered, sort_keys=True), saved["key"]],
+        )
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.acknowledge_assignment_request(request_id)
+        assert _assignment_notification_events(daemon) == []
+        assert _assignment_wait_records(daemon)[0]["body"] == tampered
+        assert daemon.list_running_attempts() == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_configured_hook_requires_durable_ack_owner_before_pass(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    passes: list[str] = []
+
+    def forbidden_pass():
+        passes.append("unexpected")
+        pytest.fail("assignment hook reached run_once without durable acknowledgement owner")
+
+    monkeypatch.setattr(daemon, "run_once", forbidden_pass)
+    monkeypatch.setattr(daemon, "acknowledge_assignment_request", None)
+    try:
+        with pytest.raises(RuntimeError):
+            _run_assignment_notification_loop(
+                daemon,
+                _assignment_notification_context(tmp_path),
+                hooks=(_assignment_notification_hook(lambda _context: None),),
+            )
+        assert passes == []
+        assert _assignment_wait_records(daemon) == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_ack_refuses_missing_origin_event(
+    tmp_path: Path,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    try:
+        daemon.materialize_population(population)
+        request_id = daemon.run_once()["assignment_wait"]["request_id"]
+        before = _assignment_wait_records(daemon)[0]["body"]
+        daemon._require_connection().execute(
+            "DELETE FROM daemon_execution_events WHERE event_type = 'assignment_needed'"
+        )
+        with pytest.raises(DatabaseImplementationAuthorityError):
+            daemon.acknowledge_assignment_request(request_id)
+        assert _assignment_wait_records(daemon)[0]["body"] == before
+        assert _assignment_notification_events(daemon) == []
+        assert daemon.list_running_attempts() == []
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_ack_refuses_missing_ack_event_without_repairing_it(
+    tmp_path: Path,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    try:
+        daemon.materialize_population(population)
+        request_id = daemon.run_once()["assignment_wait"]["request_id"]
+        daemon.acknowledge_assignment_request(request_id)
+        before = _assignment_wait_records(daemon)[0]["body"]
+        daemon._require_connection().execute(
+            "DELETE FROM daemon_execution_events WHERE event_type = 'assignment_request_acknowledged'"
+        )
+        with pytest.raises(DatabaseImplementationAuthorityError):
+            daemon.acknowledge_assignment_request(request_id)
+        assert _assignment_wait_records(daemon)[0]["body"] == before
+        assert _assignment_notification_events(daemon) == []
+        assert len(_assignment_wait_events(daemon)) == 1
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_new_wait_refuses_missing_progress_event(
+    tmp_path: Path,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    try:
+        daemon.materialize_population(population)
+        daemon.run_once()
+        successor = _population(2)
+        successor["tasks"][0]["review_only"] = True
+        daemon.materialize_population(successor)
+        assert daemon.run_once()["assignment_wait"]["status"] == "progress_observed"
+        before = _assignment_wait_records(daemon)[0]["body"]
+        task_before = daemon.task_source.get("task:cid:002")
+        daemon._require_connection().execute(
+            "DELETE FROM daemon_execution_events WHERE event_type = 'assignment_wait_progress'"
+        )
+        with pytest.raises(DatabaseImplementationAuthorityError):
+            daemon.run_once()
+        assert _assignment_wait_records(daemon)[0]["body"] == before
+        assert daemon.task_source.get("task:cid:002") == task_before
+        assert provider_calls == ["task:cid:002"]
+        assert _assignment_notification_events(daemon) == []
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("error_type", [RuntimeError, PermissionError])
+def test_assignment_notification_permanent_failure_propagates_once_without_wait_or_ack(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    error_type: type[Exception],
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon.materialize_population(population)
+    context = _assignment_notification_context(tmp_path, once=False)
+    notified: list[str] = []
+    waits: list[float] = []
+    original_error = error_type("permanent notification refusal remains with the existing owner")
+
+    def notify(notification_context):
+        notified.append(notification_context.assignment_request["request_id"])
+        raise original_error
+
+    def forbidden_wait(*, timeout):
+        waits.append(timeout)
+        pytest.fail("permanent notification refusal entered automatic retry wait")
+
+    monkeypatch.setattr(daemon, "wait_for_wake", forbidden_wait)
+    try:
+        with pytest.raises(error_type) as raised:
+            _run_assignment_notification_loop(
+                daemon, context, hooks=(_assignment_notification_hook(notify),)
+            )
+        assert raised.value is original_error
+        assert len(notified) == 1
+        assert waits == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(tmp_path)
+    try:
+        saved = _assignment_wait_records(observer)[0]["body"]
+        assert saved["status"] == "awaiting_assignment"
+        assert saved["request_id"] == notified[0]
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(observer) == []
+        assert len(_assignment_wait_events(observer)) == 1
+        assert observer.task_source.get("task:cid:001").status == "ready"
+        assert observer.list_running_attempts() == []
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_durable_reader_suppresses_tampered_pass_request_id(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon.materialize_population(population)
+    original_run_once = daemon.run_once
+    authentic_ids: list[str] = []
+    reported_ids: list[str] = []
+    notified: list[str] = []
+
+    def tampered_pass():
+        result = original_run_once()
+        authentic = result["assignment_wait"]["request_id"]
+        forged = "0" * 64 if authentic != "0" * 64 else "1" * 64
+        authentic_ids.append(authentic)
+        reported_ids.append(forged)
+        result["assignment_wait"] = {**result["assignment_wait"], "request_id": forged}
+        return result
+
+    def forbidden_notification(context):
+        notified.append(context.assignment_request["request_id"])
+        pytest.fail("tampered pass ID reached assignment callback before durable validation")
+
+    monkeypatch.setattr(daemon, "run_once", tampered_pass)
+    try:
+        _run_assignment_notification_loop(
+            daemon,
+            _assignment_notification_context(tmp_path),
+            hooks=(_assignment_notification_hook(forbidden_notification),),
+        )
+        assert len(authentic_ids) == len(reported_ids) == 1
+        assert authentic_ids[0] != reported_ids[0]
+        assert notified == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(tmp_path)
+    try:
+        saved = _assignment_wait_records(observer)[0]["body"]
+        assert saved["request_id"] == authentic_ids[0]
+        assert saved["status"] == "awaiting_assignment"
+        assert saved["generation"] == 1
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(observer) == []
+        assert len(_assignment_wait_events(observer)) == 1
+        assert observer.list_running_attempts() == []
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_durable_reader_suppresses_after_hook_superseded_request(
+    tmp_path: Path,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import DaemonLoopHook
+
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon.materialize_population(population)
+    inner_waits: list[dict[str, object]] = []
+    notified: list[str] = []
+
+    def owner_pause_after_pass(context):
+        assert context.assignment_request is None
+        daemon._native_dispatch_control = SimpleNamespace(
+            reconciliation_started=lambda: None,
+            before_claim=lambda: {"new_dispatch_permitted": False, "reason": "native_dispatch_paused"},
+        )
+        # A real intervening pass advances the durable journal. The outer
+        # result must not be treated as current assignment authority.
+        inner_waits.append(daemon.run_once()["assignment_wait"])
+        assert inner_waits[-1]["status"] == "awaiting_owner"
+        assert inner_waits[-1]["generation"] == 2
+
+    def forbidden_notification(context):
+        notified.append(context.assignment_request["request_id"])
+        pytest.fail("superseded outer request reached assignment callback")
+
+    try:
+        _run_assignment_notification_loop(
+            daemon,
+            _assignment_notification_context(tmp_path),
+            hooks=(
+                DaemonLoopHook("after", "owner pause: %s", owner_pause_after_pass),
+                _assignment_notification_hook(forbidden_notification),
+            ),
+        )
+        assert len(inner_waits) == 1
+        assert notified == []
+        assert provider_calls == []
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(tmp_path)
+    try:
+        saved = _assignment_wait_records(observer)[0]["body"]
+        assert saved["request_id"] == inner_waits[0]["request_id"]
+        assert saved["status"] == "awaiting_owner"
+        assert saved["generation"] == 2
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(observer) == []
+        assert sorted(event["type"] for event in _assignment_wait_events(observer)) == [
+            "assignment_needed", "assignment_owner_required"
+        ]
+        assert observer.list_running_attempts() == []
+    finally:
+        observer.close()
+
+
+def test_assignment_notification_cannot_expand_constructor_execution_slice(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    allowed_slice = ("task:cid:001",)
+    provider_calls: list[str] = []
+    effect_calls: list[str] = []
+    daemon = _open_daemon(
+        tmp_path,
+        session="session:notification-finite-slice",
+        provider_calls=provider_calls,
+        effect_calls=effect_calls,
+        execution_slice_task_cids=allowed_slice,
+    )
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    daemon.materialize_population(population)
+    context = _assignment_notification_context(tmp_path, once=False)
+    notified: list[str] = []
+    results: list[dict[str, object]] = []
+    waits: list[float] = []
+    original_run_once = daemon.run_once
+
+    def record_actual_pass():
+        result = original_run_once()
+        results.append(result)
+        return result
+
+    def independently_authorized_author(notification_context):
+        request = notification_context.assignment_request
+        notified.append(request["request_id"])
+        assert tuple(daemon.execution_slice_task_cids) == allowed_slice
+        successor = _population(2)
+        successor["tasks"][0]["review_only"] = True
+        # Task 002 is an independently authorized ready row. This daemon's
+        # already-sealed slice still excludes it after notification is ACKed.
+        daemon.materialize_population(successor)
+        return {"request_id": request["request_id"], "disposition": "recorded"}
+
+    def next_pass(*, timeout):
+        waits.append(timeout)
+        context.parsed.once = True
+
+    monkeypatch.setattr(daemon, "run_once", record_actual_pass)
+    monkeypatch.setattr(daemon, "wait_for_wake", next_pass)
+    try:
+        _run_assignment_notification_loop(
+            daemon,
+            context,
+            hooks=(_assignment_notification_hook(independently_authorized_author),),
+        )
+        assert len(results) == 2
+        assert waits == [37.0]
+        assert len(notified) == 1
+        assert tuple(daemon.execution_slice_task_cids) == allowed_slice
+        assert provider_calls == effect_calls == []
+        for result in results:
+            assert result["implementation_result"] is None
+            assert not result.get("claimed_task_cid")
+            assert not result.get("claim_id")
+            assert result["assignment_wait"]["status"] == "awaiting_assignment"
+            _assert_assignment_wait_grants_nothing(result["assignment_wait"])
+    finally:
+        daemon.close()
+
+    observer = _open_daemon(
+        tmp_path,
+        session="session:notification-finite-slice-observe",
+        execution_slice_task_cids=allowed_slice,
+    )
+    try:
+        assert tuple(observer.execution_slice_task_cids) == allowed_slice
+        task = observer.task_source.get("task:cid:002")
+        assert task is not None and task.status == "ready"
+        assert observer.task_source.get("task:cid:001").status == "ready"
+        assert observer.list_running_attempts() == []
+        assert observer._require_connection().execute(
+            "SELECT attempt_id FROM database_task_attempts"
+        ).fetchall() == []
+        saved = _assignment_wait_records(observer)[0]["body"]
+        assert saved["request_id"] == notified[0]
+        assert saved["generation"] == 1
+        assert saved["status"] == "awaiting_assignment"
+        assert saved["delivery"]["disposition"] == "recorded"
+        assert len(_assignment_notification_events(observer)) == 1
+        assert len(_assignment_wait_events(observer)) == 1
+        assert provider_calls == effect_calls == []
+    finally:
+        observer.close()
+
+
+def _owner_required_notification_hook(callback):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import (
+        DaemonLoopHook,
+    )
+
+    return DaemonLoopHook("assignment_owner_required", "owner notification: %s", callback)
+
+
+def _pause_owner_notification_dispatch(daemon, *, reason: str = "native_dispatch_paused"):
+    daemon._native_dispatch_control = SimpleNamespace(
+        reconciliation_started=lambda: None,
+        before_claim=lambda: {"new_dispatch_permitted": False, "reason": reason},
+    )
+
+
+def _assert_owner_notification_keeps_pause(daemon, provider_calls, effect_calls=()):
+    assert daemon._native_dispatch_control.before_claim()["new_dispatch_permitted"] is False
+    assert daemon.task_source.get("task:cid:001").status == "ready"
+    assert daemon.list_running_attempts() == []
+    assert daemon._require_connection().execute(
+        "SELECT attempt_id FROM database_task_attempts"
+    ).fetchall() == []
+    assert not provider_calls
+    assert not effect_calls
+
+
+def test_owner_required_notification_reaches_owner_without_unpausing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider_calls: list[str] = []
+    effect_calls: list[str] = []
+    owner_requests: list[str] = []
+    assignment_requests: list[str] = []
+    results: list[dict[str, object]] = []
+    task_progress_before_notification: list[tuple[object, object]] = []
+    daemon = _open_daemon(
+        tmp_path, session="session:owner-notify-first",
+        provider_calls=provider_calls, effect_calls=effect_calls,
+    )
+    original_run_once = daemon.run_once
+
+    def record_pass():
+        result = original_run_once()
+        results.append(result)
+        task_progress_before_notification.append((result.get("write_count"), result.get("unchanged")))
+        return result
+
+    def notify_assignment(context):
+        assignment_requests.append(context.assignment_request["request_id"])
+        pytest.fail("an owner wait was delivered as permission to find executable work")
+
+    def notify_owner(context):
+        request = context.assignment_request
+        assert request["status"] == "awaiting_owner"
+        assert request["reason"] == "native_dispatch_paused"
+        _assert_assignment_wait_grants_nothing(request)
+        with pytest.raises(TypeError):
+            request["status"] = "awaiting_assignment"
+        with pytest.raises(TypeError):
+            request["frontier"]["reason"] = "approval_invented_by_callback"
+        owner_requests.append(request["request_id"])
+        return {"request_id": request["request_id"], "disposition": "recorded"}
+
+    hooks = (_assignment_notification_hook(notify_assignment), _owner_required_notification_hook(notify_owner))
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        monkeypatch.setattr(daemon, "run_once", record_pass)
+        _run_assignment_notification_loop(daemon, _assignment_notification_context(tmp_path), hooks=hooks)
+        assert len(owner_requests) == 1
+        assert assignment_requests == []
+        assert (results[0].get("write_count"), results[0].get("unchanged")) == task_progress_before_notification[0]
+        assert results[0]["assignment_wait"]["delivery"]["disposition"] == "recorded"
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["status"] == "awaiting_owner"
+        assert saved["original_owner_session_id"] == "session:owner-notify-first"
+        assert saved["generation"] == 1
+        _assert_assignment_wait_grants_nothing(saved)
+        _assert_owner_notification_keeps_pause(daemon, provider_calls, effect_calls)
+    finally:
+        daemon.close()
+
+    replacement = _open_daemon(
+        tmp_path, session="session:owner-notify-replacement",
+        provider_calls=provider_calls, effect_calls=effect_calls,
+    )
+    try:
+        _pause_owner_notification_dispatch(replacement)
+        _run_assignment_notification_loop(replacement, _assignment_notification_context(tmp_path), hooks=hooks)
+        assert len(owner_requests) == 1
+        assert assignment_requests == []
+        saved = _assignment_wait_records(replacement)[0]["body"]
+        assert saved["request_id"] == owner_requests[0]
+        assert saved["status"] == "awaiting_owner"
+        assert saved["generation"] == 1
+        assert saved["delivery"]["disposition"] == "recorded"
+        assert replacement.pending_assignment_request(
+            owner_requests[0], expected_status="awaiting_owner"
+        ) is None
+        assert len(_assignment_wait_events(replacement)) == 1
+        assert len(_assignment_notification_events(replacement)) == 1
+        _assert_owner_notification_keeps_pause(replacement, provider_calls, effect_calls)
+    finally:
+        replacement.close()
+
+
+@pytest.mark.parametrize("status", ["awaiting_assignment", "awaiting_owner"])
+def test_owner_required_notification_reader_and_ack_are_bound_to_wait_phase(
+    tmp_path: Path,
+    status: str,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    if status == "awaiting_assignment":
+        population["tasks"][0]["review_only"] = True
+    try:
+        daemon.materialize_population(population)
+        if status == "awaiting_owner":
+            _pause_owner_notification_dispatch(daemon)
+        request = daemon.run_once()["assignment_wait"]
+        assert request["status"] == status
+        other_status = "awaiting_assignment" if status == "awaiting_owner" else "awaiting_owner"
+        assert daemon.pending_assignment_request(request["request_id"], expected_status=other_status) is None
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.acknowledge_assignment_request(request["request_id"], expected_status=other_status)
+        pending = daemon.pending_assignment_request(request["request_id"], expected_status=status)
+        assert pending["request_id"] == request["request_id"]
+        assert pending["status"] == status
+        first = daemon.acknowledge_assignment_request(request["request_id"], expected_status=status)
+        _assert_assignment_ack_grants_nothing(first)
+        assert first["newly_recorded"] is True
+        repeated = daemon.acknowledge_assignment_request(request["request_id"], expected_status=status)
+        assert repeated["newly_recorded"] is False
+        assert repeated["delivery"] == first["delivery"]
+        assert len(_assignment_notification_events(daemon)) == 1
+        assert daemon.list_running_attempts() == []
+        assert provider_calls == []
+        if status == "awaiting_owner":
+            assert daemon.pending_assignment_request(request["request_id"]) is None
+            with pytest.raises(_assignment_ack_refusal_errors()):
+                daemon.acknowledge_assignment_request(request["request_id"])
+            _assert_owner_notification_keeps_pause(daemon, provider_calls)
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("expected_status", [None, True, "", "progress_observed", "awaiting_owner "])
+def test_owner_required_notification_invalid_expected_status_refuses_without_ack(
+    tmp_path: Path,
+    expected_status: object,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        request = daemon.run_once()["assignment_wait"]
+        before = _assignment_wait_records(daemon)[0]["body"]
+        with pytest.raises(ValueError):
+            daemon.pending_assignment_request(request["request_id"], expected_status=expected_status)
+        with pytest.raises(ValueError):
+            daemon.acknowledge_assignment_request(request["request_id"], expected_status=expected_status)
+        assert _assignment_wait_records(daemon)[0]["body"] == before
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_superseded_after_hook_is_not_delivered(
+    tmp_path: Path,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import DaemonLoopHook
+
+    daemon = _open_daemon(tmp_path)
+    newer: list[dict[str, object]] = []
+    notified: list[str] = []
+
+    def newer_pause(context):
+        assert context.assignment_request is None
+        _pause_owner_notification_dispatch(daemon, reason="owner_source_binding_still_missing")
+        newer.append(daemon.run_once()["assignment_wait"])
+
+    def forbidden_owner(context):
+        notified.append(context.assignment_request["request_id"])
+        pytest.fail("the superseded owner generation reached its callback")
+
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        _run_assignment_notification_loop(
+            daemon, _assignment_notification_context(tmp_path),
+            hooks=(DaemonLoopHook("after", "new owner frontier: %s", newer_pause),
+                   _owner_required_notification_hook(forbidden_owner)),
+        )
+        assert len(newer) == 1
+        assert newer[0]["status"] == "awaiting_owner"
+        assert newer[0]["generation"] == 2
+        assert newer[0]["reason"] == "owner_source_binding_still_missing"
+        assert notified == []
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["request_id"] == newer[0]["request_id"]
+        assert saved.get("delivery") is None
+        assert len(_assignment_wait_events(daemon)) == 2
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_callback_cannot_ack_a_replaced_generation(
+    tmp_path: Path,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    notified: list[str] = []
+    newer: list[dict[str, object]] = []
+
+    def owner_frontier_changed(context):
+        notified.append(context.assignment_request["request_id"])
+        _pause_owner_notification_dispatch(daemon, reason="owner_resource_binding_still_missing")
+        newer.append(daemon.run_once()["assignment_wait"])
+        return {"request_id": notified[-1], "disposition": "recorded"}
+
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            _run_assignment_notification_loop(
+                daemon, _assignment_notification_context(tmp_path),
+                hooks=(_owner_required_notification_hook(owner_frontier_changed),),
+            )
+        assert len(notified) == len(newer) == 1
+        assert newer[0]["request_id"] != notified[0]
+        assert newer[0]["generation"] == 2
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["request_id"] == newer[0]["request_id"]
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("failure", ["connection", "timeout"])
+def test_owner_required_notification_transient_failure_retries_notification_only(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    context = _assignment_notification_context(tmp_path, once=False)
+    if failure == "timeout":
+        context.parsed.daemon_hook_timeout_seconds = 0.01
+    notified: list[str] = []
+    waits: list[float] = []
+
+    def unavailable_owner(notification_context):
+        request = notification_context.assignment_request
+        assert request["status"] == "awaiting_owner"
+        _assert_assignment_wait_grants_nothing(request)
+        notified.append(request["request_id"])
+        if failure == "connection":
+            raise ConnectionError("the existing owner notification transport is unavailable")
+        time.sleep(0.1)
+        pytest.fail("owner notification timeout was not enforced")
+
+    def one_more_pass(*, timeout):
+        waits.append(timeout)
+        context.parsed.once = True
+
+    monkeypatch.setattr(daemon, "wait_for_wake", one_more_pass)
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        _run_assignment_notification_loop(
+            daemon, context, hooks=(_owner_required_notification_hook(unavailable_owner),),
+        )
+        assert len(notified) == 2
+        assert notified[0] == notified[1]
+        assert waits == [37.0]
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["request_id"] == notified[0]
+        assert saved["status"] == "awaiting_owner"
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(daemon) == []
+        assert len(_assignment_wait_events(daemon)) == 1
+        _assert_owner_notification_keeps_pause(daemon, provider_calls)
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("acknowledgement", ["wrong_id", "extra_authority", "missing"])
+def test_owner_required_notification_malformed_ack_does_not_release_wait(
+    tmp_path: Path,
+    acknowledgement: str,
+) -> None:
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    notified: list[str] = []
+
+    def malformed_owner(context):
+        request_id = context.assignment_request["request_id"]
+        notified.append(request_id)
+        if acknowledgement == "missing":
+            return None
+        if acknowledgement == "wrong_id":
+            return {"request_id": "f" * 64 if request_id != "f" * 64 else "e" * 64,
+                    "disposition": "recorded"}
+        return {"request_id": request_id, "disposition": "recorded", "dispatch_authorized": True}
+
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        with pytest.raises(ValueError):
+            _run_assignment_notification_loop(
+                daemon, _assignment_notification_context(tmp_path),
+                hooks=(_owner_required_notification_hook(malformed_owner),),
+            )
+        assert len(notified) == 1
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["request_id"] == notified[0]
+        assert saved.get("delivery") is None
+        _assert_assignment_wait_grants_nothing(saved)
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, provider_calls)
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_permanent_error_propagates_without_retry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    context = _assignment_notification_context(tmp_path, once=False)
+    notified: list[str] = []
+    error = PermissionError("the notified owner refused this handoff")
+
+    def refusing_owner(notification_context):
+        notified.append(notification_context.assignment_request["request_id"])
+        raise error
+
+    def forbidden_wait(*, timeout):
+        pytest.fail("a permanent owner refusal was retried automatically")
+
+    monkeypatch.setattr(daemon, "wait_for_wake", forbidden_wait)
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        with pytest.raises(PermissionError) as raised:
+            _run_assignment_notification_loop(
+                daemon, context, hooks=(_owner_required_notification_hook(refusing_owner),),
+            )
+        assert raised.value is error
+        assert len(notified) == 1
+        assert _assignment_wait_records(daemon)[0]["body"].get("delivery") is None
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_duplicate_owners_refuse_before_pass(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    passes: list[str] = []
+
+    def forbidden_pass():
+        passes.append("unexpected")
+        pytest.fail("ambiguous owner registration reached daemon.run_once")
+
+    def forbidden_callback(context):
+        pytest.fail("an ambiguous owner was notified")
+
+    monkeypatch.setattr(daemon, "run_once", forbidden_pass)
+    try:
+        with pytest.raises(ValueError):
+            _run_assignment_notification_loop(
+                daemon, _assignment_notification_context(tmp_path),
+                hooks=(_owner_required_notification_hook(forbidden_callback),
+                       _owner_required_notification_hook(forbidden_callback)),
+            )
+        assert passes == []
+        assert _assignment_wait_records(daemon) == []
+        assert _assignment_notification_events(daemon) == []
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_revalidation_only_remains_suppressed(
+    tmp_path: Path,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    notified: list[str] = []
+
+    def forbidden_owner(context):
+        notified.append(context.assignment_request["request_id"])
+        pytest.fail("revalidation-only mode contacted the owner")
+
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        _run_assignment_notification_loop(
+            daemon, _assignment_notification_context(tmp_path, revalidation_only=True),
+            hooks=(_owner_required_notification_hook(forbidden_owner),),
+        )
+        assert notified == []
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert saved["status"] == "awaiting_owner"
+        assert saved.get("delivery") is None
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_ack_storage_failure_preserves_pending_wait(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        request = daemon.run_once()["assignment_wait"]
+        before = _assignment_wait_records(daemon)[0]["body"]
+        connection = daemon._require_connection()
+
+        class OwnerAckStorageFailure(RuntimeError):
+            pass
+
+        class FailingOwnerAckEvent:
+            def execute(self, statement, *args, **kwargs):
+                if "INSERT INTO daemon_execution_events" in statement:
+                    parameters = args[0] if args else ()
+                    if "assignment_request_acknowledged" in parameters:
+                        raise OwnerAckStorageFailure("owner acknowledgement event was not stored")
+                return connection.execute(statement, *args, **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(connection, name)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(daemon, "_require_connection", lambda: FailingOwnerAckEvent())
+            with pytest.raises(OwnerAckStorageFailure):
+                daemon.acknowledge_assignment_request(
+                    request["request_id"], expected_status="awaiting_owner",
+                )
+        assert _assignment_wait_records(daemon)[0]["body"] == before
+        assert _assignment_notification_events(daemon) == []
+        assert daemon.pending_assignment_request(
+            request["request_id"], expected_status="awaiting_owner",
+        )["request_id"] == request["request_id"]
+        acknowledgement = daemon.acknowledge_assignment_request(
+            request["request_id"], expected_status="awaiting_owner",
+        )
+        _assert_assignment_ack_grants_nothing(acknowledgement)
+        assert acknowledgement["newly_recorded"] is True
+        assert len(_assignment_notification_events(daemon)) == 1
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+@pytest.mark.parametrize("field", ["dispatch_authorized", "custody_release_authorized"])
+def test_owner_required_notification_ack_refuses_tampered_authority(
+    tmp_path: Path,
+    field: str,
+) -> None:
+    daemon = _open_daemon(tmp_path)
+    try:
+        daemon.materialize_population(_population(1))
+        _pause_owner_notification_dispatch(daemon)
+        request = daemon.run_once()["assignment_wait"]
+        saved = _assignment_wait_records(daemon)[0]
+        tampered = {**saved["body"], field: True}
+        daemon._require_connection().execute(
+            "UPDATE daemon_execution_metadata SET value = ? WHERE key = ?",
+            [json.dumps(tampered, sort_keys=True), saved["key"]],
+        )
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.pending_assignment_request(request["request_id"], expected_status="awaiting_owner")
+        with pytest.raises(_assignment_ack_refusal_errors()):
+            daemon.acknowledge_assignment_request(request["request_id"], expected_status="awaiting_owner")
+        assert _assignment_wait_records(daemon)[0]["body"] == tampered
+        assert _assignment_notification_events(daemon) == []
+        _assert_owner_notification_keeps_pause(daemon, [])
+    finally:
+        daemon.close()
+
+
+def test_owner_required_notification_retains_exact_missing_completion_custody(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.merge.database_coordination import (
+        DatabaseCoordinationNotReadyError,
+    )
+
+    provider_calls: list[str] = []
+    effect_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls, effect_calls=effect_calls)
+    owner_requests: list[str] = []
+    results: list[dict[str, object]] = []
+    original_run_once = daemon.run_once
+
+    def missing_completion(**_kwargs):
+        raise DatabaseCoordinationNotReadyError(
+            f"task {attempt.task_cid} has no logical completion to settle",
+            evidence={"task_cid": attempt.task_cid, "claim_id": attempt.claim_id,
+                      "attempt_id": attempt.attempt_id, "reason": "completion_missing"},
+        )
+
+    def record_pass():
+        result = original_run_once()
+        results.append(result)
+        return result
+
+    def forbidden_assignment(context):
+        pytest.fail("retained custody reached an assignment callback")
+
+    def owner_notification(context):
+        request = context.assignment_request
+        assert request["status"] == "awaiting_owner"
+        assert request["reason"] == "completion_missing"
+        _assert_assignment_wait_grants_nothing(request)
+        assert request["custody_release_authorized"] is False
+        owner_requests.append(request["request_id"])
+        return {"request_id": request["request_id"], "disposition": "recorded"}
+
+    try:
+        daemon.materialize_population(_population(1))
+        attempt = daemon.claim_next()
+        assert attempt is not None
+        original_claim = daemon.coordinator.get_task_claim(attempt.claim_id)
+        original_task = daemon.task_source.get(attempt.task_cid)
+        original_phases = daemon.phase_history(attempt.attempt_id)
+        original_running = daemon.list_running_attempts()
+        monkeypatch.setattr(daemon.coordinator, "list_unsettled_task_completions", missing_completion)
+        monkeypatch.setattr(daemon, "run_once", record_pass)
+        _run_assignment_notification_loop(
+            daemon, _assignment_notification_context(tmp_path),
+            hooks=(_assignment_notification_hook(forbidden_assignment),
+                   _owner_required_notification_hook(owner_notification)),
+        )
+        assert len(owner_requests) == 1
+        assert len(results) == 1
+        result = results[0]
+        assert result["unchanged"] is None
+        assert result["attempt_consumed"] == "unknown"
+        assert result["provider_dispatched"] == "unknown"
+        assert "write_count" not in result
+        assert result["assignment_wait"]["delivery"]["disposition"] == "recorded"
+        assert daemon.get_attempt(attempt.attempt_id) == attempt
+        assert daemon.coordinator.get_task_claim(attempt.claim_id) == original_claim
+        assert daemon.task_source.get(attempt.task_cid) == original_task
+        assert daemon.phase_history(attempt.attempt_id) == original_phases
+        assert daemon.list_running_attempts() == original_running
+        assert original_claim is not None and original_claim.state.value == "accepted"
+        assert provider_calls == effect_calls == []
+        assert len(_assignment_notification_events(daemon)) == 1
+        assert len(_assignment_wait_events(daemon)) == 1
+    finally:
+        daemon.close()
+
+
+def test_assignment_notification_final_report_uses_authenticated_wait_not_after_hook_copy(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon.implementation_daemon_runner import DaemonLoopHook
+
+    provider_calls: list[str] = []
+    daemon = _open_daemon(tmp_path, provider_calls=provider_calls)
+    population = _population(1)
+    population["tasks"][0]["review_only"] = True
+    results: list[dict[str, object]] = []
+    authentic: list[dict[str, object]] = []
+    delivered: list[str] = []
+    original_run_once = daemon.run_once
+
+    def record_pass():
+        result = original_run_once()
+        results.append(result)
+        authentic.append(json.loads(json.dumps(result["assignment_wait"])))
+        return result
+
+    def tamper_report_copy(context):
+        assert context.assignment_request is None
+        wait = results[0]["assignment_wait"]
+        results[0]["assignment_wait"] = {
+            **wait,
+            "reason": "forged_after_hook_reason",
+            "frontier": {**wait["frontier"], "reason": "forged_after_hook_frontier"},
+        }
+
+    def acknowledge_authentic_request(context):
+        request = context.assignment_request
+        assert request["request_id"] == authentic[0]["request_id"]
+        assert request["reason"] == authentic[0]["reason"]
+        assert request["frontier"] == {
+            **authentic[0]["frontier"],
+            "quarantined_task_cids": tuple(authentic[0]["frontier"]["quarantined_task_cids"]),
+        }
+        delivered.append(request["request_id"])
+        return {"request_id": request["request_id"], "disposition": "recorded"}
+
+    monkeypatch.setattr(daemon, "run_once", record_pass)
+    try:
+        daemon.materialize_population(population)
+        _run_assignment_notification_loop(
+            daemon, _assignment_notification_context(tmp_path),
+            hooks=(DaemonLoopHook("after", "tampered report copy: %s", tamper_report_copy),
+                   _assignment_notification_hook(acknowledge_authentic_request)),
+        )
+        assert delivered == [authentic[0]["request_id"]]
+        final_wait = results[0]["assignment_wait"]
+        assert final_wait["reason"] == authentic[0]["reason"]
+        assert final_wait["frontier"] == authentic[0]["frontier"]
+        assert final_wait["request_id"] == authentic[0]["request_id"]
+        assert final_wait["delivery"]["disposition"] == "recorded"
+        saved = _assignment_wait_records(daemon)[0]["body"]
+        assert final_wait["reason"] == saved["reason"]
+        assert final_wait["frontier"] == saved["frontier"]
+        assert provider_calls == []
+        assert daemon.list_running_attempts() == []
+        assert len(_assignment_notification_events(daemon)) == 1
     finally:
         daemon.close()

@@ -59,6 +59,37 @@ Multi-lane execution fabric: multi-supervisor runners, event log, CAS, and resou
 from ipfs_accelerate_py.agent_supervisor.runtime.<module> import ...
 ```
 
+### Persistent runtime artifacts and restart recovery
+
+`RuntimeCAS()` keeps its default host store at
+`~/.local/state/ipfs_accelerate/agent_supervisor/runtime-cas`. An absolute
+`XDG_STATE_HOME` changes the state-directory prefix; an absolute
+`IPFS_ACCELERATE_RUNTIME_CAS_ROOT` selects the entire store path. Explicit
+`RuntimeCAS(path)` and `RuntimeCAS(root=...)` take precedence. Relative
+environment paths are rejected so changing a worker's working directory cannot
+silently select another store.
+
+The existing `ProgramAnalysisCache()` consumer uses the `program-analysis`
+subdirectory of this same persistent root, keeping its receipt, runtime-artifact
+and bounded-blob stores together. Its explicit `path` argument still selects an
+isolated caller-owned cache.
+
+Agents should put resumable results, receipt bodies and checkpoint references
+in this store before handing their identities to another agent or deleting a
+scratch workspace. A path in `/tmp` alone is not a durable handoff. Reopen the
+same store after a restart and use `lookup(artifact_id)` or the complete
+computation key; the existing digest, dependency, invalidation, freshness and
+authority checks still apply. Host writes sync file contents and the containing
+directory before returning. Explicit temporary roots remain available for
+isolated tests and disposable work.
+
+This protects artifacts actually written to the store. It cannot recover
+unsaved temporary files, and it is not a backup against disk failure. Keep
+important code in Git and copy checkpoints and proof-cache exports to the
+existing off-host publication destination. Recovered receipts do not authorize
+replaying an interrupted provider call, reacquiring a task claim, or accepting a
+legal interpretation; reconcile the existing owner and its current fences first.
+
 Relative imports stay package-local (`from .<module> import ...`).
 
 `intent_requirement_context` projects exact accepted source and task bindings for

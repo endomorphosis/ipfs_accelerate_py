@@ -13,6 +13,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Callable, Mapping, Sequence
 
 from ..objectives.scan_receipts import RefillScanResult
@@ -59,7 +60,16 @@ def compact_daemon_pass_result(result: Mapping[str, Any]) -> dict[str, Any]:
         "wake_kinds",
         "requirement_id",
     )
-    return {key: result[key] for key in keys if key in result}
+    compact = {key: result[key] for key in keys if key in result}
+    wait = result.get("assignment_wait")
+    if isinstance(wait, Mapping):
+        compact["assignment_wait"] = {
+            key: wait[key] for key in (
+                "status", "request_id", "generation", "reason", "event_created"
+            ) if key in wait
+        }
+        compact["assignment_wait"]["notification_acknowledged"] = wait.get("delivery") is not None
+    return compact
 
 
 def log_daemon_pass_result(
@@ -109,14 +119,18 @@ class ImplementationDaemonRunContext:
     strategy_path: Path
     events_path: Path
     pass_index: int = 0
+    assignment_request: Mapping[str, Any] | None = None
 
-    def for_pass(self, pass_index: int) -> "ImplementationDaemonRunContext":
+    def for_pass(
+        self, pass_index: int, *, assignment_request: Mapping[str, Any] | None = None,
+    ) -> "ImplementationDaemonRunContext":
         return ImplementationDaemonRunContext(
             parsed=self.parsed,
             state_path=self.state_path,
             strategy_path=self.strategy_path,
             events_path=self.events_path,
             pass_index=pass_index,
+            assignment_request=assignment_request,
         )
 
 
@@ -140,7 +154,7 @@ def _env_float(name: str, default: float) -> float:
 
 @dataclass(frozen=True)
 class DaemonLoopHook:
-    """One before/after hook for a configured implementation daemon loop."""
+    """One before/after or assignment-needed hook in the existing loop."""
 
     phase: str
     message: str
@@ -1751,6 +1765,102 @@ def build_database_implementation_daemon_from_args(
     )
 
 
+def _immutable_assignment_request(value: Any) -> Any:
+    """Detach the journal's JSON data without sharing mutable provider state."""
+    if isinstance(value, Mapping):
+        if any(type(key) is not str for key in value):
+            raise ValueError("assignment request keys must be strings")
+        return MappingProxyType({key: _immutable_assignment_request(item)
+                                 for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_immutable_assignment_request(item) for item in value)
+    if value is None or type(value) in (str, int, bool):
+        return value
+    raise ValueError("assignment request must contain only journal JSON data")
+
+
+def _deliver_assignment_request(
+    daemon: Any, context: ImplementationDaemonRunContext,
+    result: dict[str, Any], hook: DaemonLoopHook | None, logger: logging.Logger,
+) -> None:
+    """Notify a configured status-specific owner until durable ACK.
+
+    The callback receives no execution grant. It must use the request ID for
+    idempotence and put any separately authorized work through the existing
+    authoritative task source. Its acknowledgement is not task acceptance.
+    """
+    wait = result.get("assignment_wait")
+    if hook is None or not isinstance(wait, Mapping) or wait.get("delivery") is not None:
+        return
+    if hook.phase == "assignment_needed":
+        expected_status = "awaiting_assignment"
+    elif hook.phase == "assignment_owner_required":
+        expected_status = "awaiting_owner"
+    else:
+        raise ValueError("assignment notification requires its explicit owner phase")
+    if wait.get("status") != expected_status:
+        return
+    if (expected_status == "awaiting_assignment"
+            and (result.get("blocked") is True or result.get("deferred") is True
+                 or result.get("retained_attempt_settlement_required") is True)):
+        return
+    if (wait.get("requires_existing_atomic_claim_and_admission") is not True
+            or any(wait.get(flag) is not False for flag in (
+                "dispatch_authorized", "retries_authorized", "attempt_budgets_reset",
+                "goal_mutation_authorized", "custody_release_authorized"))):
+        raise RuntimeError("assignment notification has no valid advisory scope")
+    # Keep the existing assignment-only callback API compatible. Only the
+    # explicitly configured intervention hook can read/ACK an owner wait.
+    status_arguments = ({"expected_status": expected_status}
+                        if expected_status == "awaiting_owner" else {})
+    pending = daemon.pending_assignment_request(wait.get("request_id"), **status_arguments)
+    if pending is None:
+        result["assignment_notification_skipped"] = "request_not_current_pending"
+        return
+    request = _immutable_assignment_request(pending)
+    notification_context = context.for_pass(context.pass_index, assignment_request=request)
+    timeout = getattr(context.parsed, "daemon_hook_timeout_seconds", None)
+    if timeout is None:
+        timeout = _env_float(DAEMON_HOOK_TIMEOUT_ENV, DEFAULT_DAEMON_HOOK_TIMEOUT_SECONDS)
+    try:
+        ack = _run_hook_callback_with_timeout(
+            hook.callback, notification_context, timeout_seconds=float(timeout or 0.0),
+        )
+    except (ConnectionError, TimeoutError) as exc:
+        # This catch surrounds only notification, never run_once or a provider.
+        result["assignment_notification_error"] = {
+            "request_id": request["request_id"], "kind": type(exc).__name__,
+        }
+        logger.warning("Assignment notification failed for %s", request["request_id"], exc_info=True)
+        return
+    if (type(ack) is not dict or set(ack) != {"request_id", "disposition"}
+            or type(ack.get("request_id")) is not str
+            or ack["request_id"] != request["request_id"]
+            or type(ack.get("disposition")) is not str
+            or ack["disposition"] not in ("recorded", "no_authorized_work")):
+        result["assignment_notification_error"] = {
+            "request_id": request["request_id"], "kind": "invalid_acknowledgement",
+        }
+        logger.warning("Assignment notification did not acknowledge %s", request["request_id"])
+        raise ValueError("assignment notification requires its exact request acknowledgement")
+    # A storage or stale-generation error is not swallowed as a notification
+    # failure. The owner must preserve the failed journal transition.
+    saved = daemon.acknowledge_assignment_request(
+        request["request_id"], disposition=ack["disposition"], **status_arguments,
+    )
+    # Report the same authenticated request the callback received. An after
+    # hook may have changed the earlier pass copy; only its observational
+    # event-created flag is retained, never its status, frontier or authority.
+    result["assignment_wait"] = {
+        **pending, "delivery": saved["delivery"],
+        "event_created": wait.get("event_created") is True,
+    }
+    result["assignment_wait_write_count"] = (
+        result.get("assignment_wait_write_count", 0) + int(saved["newly_recorded"])
+    )
+    logger.log(hook.log_level, hook.message, ack)
+
+
 def _run_hooks(
     hooks: Sequence[DaemonLoopHook],
     *,
@@ -1829,9 +1939,17 @@ def run_portal_implementation_daemon_loop(
         )
     )
     effective_hooks = () if authority_revalidation_only else hooks
+    notification_hooks = tuple(hook for hook in effective_hooks if hook.phase in (
+        "assignment_needed", "assignment_owner_required"))
+    notification_owners = {hook.phase: hook for hook in notification_hooks}
     pass_index = 0
     last_idle_info_at: float | None = None
     try:
+        if len(notification_owners) != len(notification_hooks):
+            raise ValueError("exactly one notification owner per wait phase may be configured")
+        if notification_owners and not all(callable(getattr(daemon, name, None)) for name in (
+                "pending_assignment_request", "acknowledge_assignment_request")):
+            raise RuntimeError("assignment notification requires the existing durable acknowledgement owner")
         while True:
             pass_context = context.for_pass(pass_index)
             _run_hooks(
@@ -1846,6 +1964,13 @@ def run_portal_implementation_daemon_loop(
                 phase="after",
                 context=pass_context,
                 logger=logger,
+            )
+            wait = result.get("assignment_wait")
+            owner_phase = ("assignment_owner_required"
+                           if isinstance(wait, Mapping) and wait.get("status") == "awaiting_owner"
+                           else "assignment_needed")
+            _deliver_assignment_request(
+                daemon, pass_context, result, notification_owners.get(owner_phase), logger,
             )
             now = time.monotonic()
             emit_idle_info = (

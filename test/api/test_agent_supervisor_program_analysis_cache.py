@@ -903,3 +903,64 @@ def test_failed_flight_does_not_poison_future_lookups(tmp_path: Path) -> None:
     assert recovered.hit
     assert recovered.is_completion_evidence
     assert attempts["n"] == 2
+
+
+def test_default_program_analysis_cache_survives_scratch_cleanup(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import shutil
+    import tempfile
+
+    runtime_root = tmp_path / "persistent-state" / "runtime-cas"
+    monkeypatch.setenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", str(runtime_root))
+    first_scratch = tmp_path / "first-process-scratch"
+    second_scratch = tmp_path / "second-process-scratch"
+    first_scratch.mkdir()
+    second_scratch.mkdir()
+    key = _key()
+
+    with monkeypatch.context() as scratch_environment:
+        scratch_environment.setattr(tempfile, "tempdir", str(first_scratch))
+        cache = ProgramAnalysisCache(clock=lambda: 1_000.0)
+        stored = cache.put(key, _receipt())
+    assert stored.stored
+    assert stored.runtime_artifact is not None
+
+    shutil.rmtree(first_scratch)
+    with monkeypatch.context() as scratch_environment:
+        scratch_environment.setattr(tempfile, "tempdir", str(second_scratch))
+        restarted = ProgramAnalysisCache(clock=lambda: 1_000.0)
+        hit = restarted.lookup(key)
+
+    assert hit.status is ProgramAnalysisLookupStatus.HIT
+    assert hit.reason_codes == (ProgramAnalysisCacheReason.EXACT_KEY_HIT.value,)
+    assert hit.receipt is not None
+    assert hit.receipt["receipt_id"] == "inventory-receipt-1"
+    assert hit.runtime_artifact is not None
+    assert hit.runtime_artifact.artifact_id == stored.runtime_artifact.artifact_id
+    assert cache.path == restarted.path == runtime_root / "program-analysis"
+    assert restarted.runtime_cas.path == runtime_root / "program-analysis" / "runtime"
+
+
+@pytest.mark.parametrize("relative", (False, True), ids=("absolute", "relative"))
+def test_explicit_program_analysis_path_keeps_caller_semantics(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    relative: bool,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", "unused-relative-override")
+    path = Path("caller-analysis") if relative else tmp_path / "caller-analysis"
+    cache = ProgramAnalysisCache(path, clock=lambda: 1_000.0)
+    stored = cache.put(_key(), _receipt())
+    assert stored.stored
+
+    restarted = ProgramAnalysisCache(path, clock=lambda: 1_000.0)
+    hit = restarted.lookup(_key())
+
+    assert cache.path == restarted.path == path
+    assert restarted.runtime_cas.path == path / "runtime"
+    assert hit.status is ProgramAnalysisLookupStatus.HIT
+    assert hit.receipt is not None
+    assert hit.receipt["receipt_id"] == "inventory-receipt-1"

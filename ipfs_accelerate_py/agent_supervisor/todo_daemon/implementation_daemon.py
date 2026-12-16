@@ -81163,8 +81163,266 @@ class DatabaseImplementationDaemon:
                 self, task_cid=task_cid, expected_revision=expected_revision,
             )
 
+    def _assignment_wait_binding(self) -> tuple[dict[str, Any], str]:
+        lane = {
+            "database_path": str(self.database_path),
+            "authority_mode": self.authority_mode, "task_source_kind": self.task_source_kind,
+            "task_prefix": self.task_prefix, "task_shard_count": self.task_shard_count,
+            "task_shard_index": self.task_shard_index, "strict_task_sharding": self.strict_task_sharding,
+            "execution_slice_task_cids": sorted(self.execution_slice_task_cids),
+            "execution_slice_task_ids": sorted(self.execution_slice_task_ids),
+        }
+        key = "assignment_wait:v1:" + hashlib.sha256(
+            _database_daemon_json(lane).encode("utf-8")).hexdigest()
+        return lane, key
+
+    def _decode_assignment_wait(self, connection: Any, raw: str, lane: Mapping[str, Any]) -> dict[str, Any]:
+        try:
+            record = json.loads(raw)
+        except (ValueError, TypeError) as exc:
+            raise DatabaseImplementationAuthorityError("invalid durable assignment wait") from exc
+        if (not isinstance(record, dict)
+                or record.get("schema") != "database-assignment-wait/v1"
+                or record.get("lane") != lane
+                or type(record.get("generation")) is not int or record["generation"] < 1
+                or record.get("status") not in (
+                    "awaiting_assignment", "awaiting_owner", "progress_observed")
+                or not isinstance(record.get("frontier"), dict)
+                or record.get("requires_existing_atomic_claim_and_admission") is not True
+                or any(record.get(flag) is not False for flag in (
+                    "dispatch_authorized", "retries_authorized", "attempt_budgets_reset",
+                    "goal_mutation_authorized", "custody_release_authorized"))):
+            raise DatabaseImplementationAuthorityError("invalid durable assignment wait")
+        expected_id = hashlib.sha256(_database_daemon_json({
+            "lane": lane, "generation": record["generation"], "frontier": record["frontier"],
+        }).encode("utf-8")).hexdigest()
+        if record.get("request_id") != expected_id:
+            raise DatabaseImplementationAuthorityError("assignment request identity differs")
+        origin_status = record["frontier"].get("status")
+        if (origin_status not in ("awaiting_assignment", "awaiting_owner")
+                or record.get("reason") != record["frontier"].get("reason")
+                or record["status"] not in (origin_status, "progress_observed")):
+            raise DatabaseImplementationAuthorityError("assignment wait status differs from its frontier")
+        origin_type = "assignment_needed" if origin_status == "awaiting_assignment" else "assignment_owner_required"
+        origin_row = connection.execute(
+            "SELECT event_type, body_json FROM daemon_execution_events WHERE event_id = ?",
+            [f"assignment:{expected_id}:{origin_type}"],
+        ).fetchone()
+        try:
+            origin = json.loads(origin_row[1]) if origin_row is not None else None
+        except (ValueError, TypeError) as exc:
+            raise DatabaseImplementationAuthorityError("invalid assignment origin event") from exc
+        if (not isinstance(origin, dict) or origin_row[0] != origin_type
+                or origin.get("status") != origin_status or origin.get("delivery") is not None
+                or _database_daemon_json({k: v for k, v in origin.items() if k not in ("status", "delivery")})
+                != _database_daemon_json({k: v for k, v in record.items() if k not in ("status", "delivery")})):
+            raise DatabaseImplementationAuthorityError("assignment origin event differs")
+        if record["status"] == "progress_observed":
+            progress = connection.execute(
+                "SELECT event_type, body_json FROM daemon_execution_events WHERE event_id = ?",
+                [f"assignment:{expected_id}:assignment_wait_progress"],
+            ).fetchone()
+            if (progress is None or progress[0] != "assignment_wait_progress"
+                    or progress[1] != _database_daemon_json(record)):
+                raise DatabaseImplementationAuthorityError("assignment progress event differs")
+        delivery = record.get("delivery")  # V1 records without the field remain pending.
+        if delivery is not None:
+            if (not isinstance(delivery, dict)
+                    or set(delivery) != {"schema", "request_id", "disposition"}
+                    or delivery["schema"] != "database-assignment-notification-ack/v1"
+                    or delivery["request_id"] != expected_id
+                    or delivery["disposition"] not in ("recorded", "no_authorized_work")):
+                raise DatabaseImplementationAuthorityError("invalid assignment notification acknowledgement")
+            event = connection.execute(
+                "SELECT event_type, body_json FROM daemon_execution_events WHERE event_id = ?",
+                [f"assignment:{expected_id}:acknowledged"],
+            ).fetchone()
+            if (event is None or event[0] != "assignment_request_acknowledged"
+                    or event[1] != _database_daemon_json(delivery)):
+                raise DatabaseImplementationAuthorityError("assignment acknowledgement event differs")
+        return record
+
+    def _record_assignment_wait(self, result: dict[str, Any]) -> dict[str, Any]:
+        """Coalesce idle handoffs in the existing journal, granting no authority.
+
+        Every pass still uses ordinary reconciliation, atomic claim and provider
+        admission. Session IDs and clocks are excluded from the dedup key.
+        """
+        implementation = result.get("implementation_result")
+        implementation = implementation if isinstance(implementation, Mapping) else {}
+        deferred = (result.get("deferred") is True
+                    or result.get("blocked") is True
+                    or implementation.get("deferred") is True
+                    or result.get("retained_attempt_settlement_required") is True)
+        reason = str(result.get("selection_idle_reason") or "")
+        if deferred:
+            reason = str(implementation.get("reason") or result.get("reason")
+                         or reason or "owned_custody_pending")
+        waiting = deferred or bool(reason and not implementation)
+        if not waiting and result.get("implementation_result") is None:
+            return result
+        status = ("awaiting_assignment" if reason == "no_ready_tasks" and not deferred
+                  else "awaiting_owner") if waiting else "progress_observed"
+        lane, key = self._assignment_wait_binding()
+        frontier = {
+            "status": status, "reason": reason,
+            "active_task_id": str(result.get("active_task_id") or ""),
+            "quarantined_task_cids": sorted(result.get("unsettled_quarantine_task_cids") or []),
+            "deferred_identity": {name: implementation[name] for name in ("task_cid", "attempt_id")
+                                  if name in implementation},
+            "completion_evidence": result.get("completion_evidence"),
+            "task_fence_evidence": result.get("task_fence_evidence"),
+        }
+        with self._lock:
+            connection = self._require_connection()
+            connection.execute("BEGIN TRANSACTION")
+            try:
+                row = connection.execute(
+                    "SELECT value FROM daemon_execution_metadata WHERE key = ?", [key]).fetchone()
+                previous = self._decode_assignment_wait(connection, row[0], lane) if row is not None else None
+                changed = False
+                if not waiting:
+                    if previous is None:
+                        connection.execute("COMMIT")
+                        return result
+                    record = {**previous, "status": "progress_observed"}
+                    changed = previous["status"] != "progress_observed"
+                    event_type = "assignment_wait_progress"
+                elif (previous is not None and previous["status"] == status
+                      and previous["frontier"] == frontier):
+                    record, event_type = previous, ""
+                else:
+                    generation = previous["generation"] + 1 if previous else 1
+                    request_id = hashlib.sha256(_database_daemon_json({
+                        "lane": lane, "generation": generation, "frontier": frontier,
+                    }).encode("utf-8")).hexdigest()
+                    record = {
+                        "schema": "database-assignment-wait/v1", "lane": lane,
+                        "generation": generation, "request_id": request_id,
+                        "status": status, "reason": reason, "frontier": frontier,
+                        "original_owner_session_id": self.owner_session_id,
+                        "created_at_ms": self._now_ms(),
+                        "requires_existing_atomic_claim_and_admission": True,
+                        "dispatch_authorized": False, "retries_authorized": False,
+                        "attempt_budgets_reset": False, "goal_mutation_authorized": False,
+                        "custody_release_authorized": False,
+                        "delivery": None,
+                    }
+                    changed = True
+                    event_type = ("assignment_needed" if status == "awaiting_assignment"
+                                  else "assignment_owner_required")
+                if changed:
+                    connection.execute(
+                        "INSERT OR REPLACE INTO daemon_execution_metadata(key, value) VALUES (?, ?)",
+                        [key, _database_daemon_json(record)])
+                    connection.execute(
+                        "INSERT INTO daemon_execution_events "
+                        "(event_id, attempt_id, task_cid, event_type, recorded_at_ms, body_json) "
+                        "VALUES (?, '', '', ?, ?, ?)",
+                        [f"assignment:{record['request_id']}:{event_type}", event_type,
+                         self._now_ms(), _database_daemon_json(record)])
+                connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+        result["assignment_wait"] = {**record, "event_created": changed}
+        # Journal bookkeeping is not task progress. Preserve the original
+        # control write count and unknown-effects markers, including None.
+        result["assignment_wait_write_count"] = int(changed)
+        return result
+
+    def pending_assignment_request(
+        self, request_id: str, *, expected_status: str = "awaiting_assignment",
+    ) -> dict[str, Any] | None:
+        """Read a current status-bound advisory request, never a report copy.
+
+        Owner-intervention notifications require an explicit awaiting_owner
+        selection. Reading either kind grants no task or custody authority.
+        """
+        if (type(request_id) is not str or len(request_id) != 64
+                or any(char not in "0123456789abcdef" for char in request_id)
+                or type(expected_status) is not str
+                or expected_status not in ("awaiting_assignment", "awaiting_owner")):
+            raise ValueError("exact assignment request ID and waiting status required")
+        lane, key = self._assignment_wait_binding()
+        with self._lock:
+            connection = self._require_connection()
+            connection.execute("BEGIN TRANSACTION")
+            try:
+                row = connection.execute(
+                    "SELECT value FROM daemon_execution_metadata WHERE key = ?", [key],
+                ).fetchone()
+                record = self._decode_assignment_wait(connection, row[0], lane) if row is not None else None
+                if (record is not None and (record["request_id"] != request_id
+                        or record["status"] != expected_status or record.get("delivery") is not None)):
+                    record = None
+                connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+        return record
+
+    def acknowledge_assignment_request(
+        self, request_id: str, *, disposition: str = "recorded",
+        expected_status: str = "awaiting_assignment",
+    ) -> dict[str, Any]:
+        """Acknowledge notification only, never task execution or admission.
+
+        The current sealed lane and complete saved request are rechecked inside
+        the journal transaction. Notification consumers must be idempotent by
+        request ID: a crash before this acknowledgement can redeliver that ID.
+        An awaiting_owner acknowledgement only records receipt. Its original
+        pause, claim, attempt, custody and approval requirements remain intact.
+        """
+        if (type(request_id) is not str or len(request_id) != 64
+                or any(char not in "0123456789abcdef" for char in request_id)
+                or type(expected_status) is not str
+                or expected_status not in ("awaiting_assignment", "awaiting_owner")
+                or type(disposition) is not str
+                or disposition not in ("recorded", "no_authorized_work")):
+            raise ValueError("exact assignment request ID and notification disposition required")
+        lane, key = self._assignment_wait_binding()
+        delivery = {"schema": "database-assignment-notification-ack/v1",
+                    "request_id": request_id, "disposition": disposition}
+        with self._lock:
+            connection = self._require_connection()
+            connection.execute("BEGIN TRANSACTION")
+            try:
+                row = connection.execute(
+                    "SELECT value FROM daemon_execution_metadata WHERE key = ?", [key],
+                ).fetchone()
+                if row is None:
+                    raise DatabaseImplementationConflictError("no current assignment request in this lane")
+                record = self._decode_assignment_wait(connection, row[0], lane)
+                if record["request_id"] != request_id or record["status"] != expected_status:
+                    raise DatabaseImplementationConflictError("assignment request is stale or not assignable")
+                previous = record.get("delivery")
+                if previous is not None and previous != delivery:
+                    raise DatabaseImplementationConflictError("assignment notification was already acknowledged differently")
+                changed = previous is None
+                if changed:
+                    record["delivery"] = delivery
+                    connection.execute(
+                        "INSERT OR REPLACE INTO daemon_execution_metadata(key, value) VALUES (?, ?)",
+                        [key, _database_daemon_json(record)],
+                    )
+                    connection.execute(
+                        "INSERT INTO daemon_execution_events "
+                        "(event_id, attempt_id, task_cid, event_type, recorded_at_ms, body_json) "
+                        "VALUES (?, '', '', ?, ?, ?)",
+                        [f"assignment:{request_id}:acknowledged", "assignment_request_acknowledged",
+                         self._now_ms(), _database_daemon_json(delivery)],
+                    )
+                connection.execute("COMMIT")
+            except Exception:
+                connection.execute("ROLLBACK")
+                raise
+        return {"delivery": delivery, "newly_recorded": changed,
+                "acknowledged": True, "dispatch_authorized": False,
+                "retries_authorized": False, "attempt_budgets_reset": False}
+
     def run_once(self) -> dict[str, Any]:
-        """Preserve unsettled attempts while required completion evidence is absent."""
+        """Preserve unsettled attempts and durably coalesce idle handoffs."""
         from .completion_deferral import (
             missing_completion_deferral,
             task_fence_mismatch_deferral,
@@ -81184,7 +81442,7 @@ class DatabaseImplementationDaemon:
                 result["retained_attempts"] = retained.observation()
                 if result.get("implementation_result") is None:
                     result["retained_attempt_settlement_required"] = True
-            return result
+            return self._record_assignment_wait(result)
         except Exception as exc:
             deferred = missing_completion_deferral(exc)
             if deferred is None:
@@ -81197,7 +81455,7 @@ class DatabaseImplementationDaemon:
             if retained.attempt is not None:
                 deferred["retained_attempts"] = retained.observation()
                 deferred["retained_attempt_settlement_required"] = True
-            return deferred
+            return self._record_assignment_wait(deferred)
         finally:
             retained.report_custody()
             self._retained_attempt_fairness = None

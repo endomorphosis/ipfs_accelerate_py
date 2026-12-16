@@ -25,7 +25,6 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from hashlib import sha1, sha256
 from pathlib import Path
-from ipfs_accelerate_py.agent_supervisor.task_sources.taskboard_store import ProjectionDeltaCheckpointStore
 from typing import Any, Callable, Mapping, Sequence
 
 from ...agent_implementation_route import (
@@ -510,6 +509,29 @@ SELECTION_DISPOSITION_IDLE_REASON_PREFIX = "disposition_idle:"
 # --- restored PROVIDER_CAPACITY_BACKOFF_IDLE_REASON ---
 
 PROVIDER_CAPACITY_BACKOFF_IDLE_REASON = "provider_capacity_backoff"
+
+
+_DISPOSITION_SELECTION_PRIORITY = {
+    "closed_deterministic": 0,
+    "residual_llm_authorized": 1,
+    "abstain_review": 2,
+    "defer_capability": 3,
+}
+_DISPOSITION_IDLE_CLASSES = frozenset(
+    {"abstain_review", "defer_capability"}
+)
+_QUIESCENT_EMPTY_BACKLOG_IDLE_REASONS = frozenset(
+    {"no_shard_selectable_ready_tasks", "no_tasks_found"}
+)
+_QUIESCENT_POLICY_IDLE_REASONS = frozenset(
+    {
+        "all_selectable_ready_tasks_reached_max_task_attempts",
+        "all_selectable_ready_tasks_deferred_by_resource_claim",
+        "all_selectable_ready_tasks_deprioritized_as_off_mission",
+        "no_eligible_ready_tasks_after_selection_filters",
+        PROVIDER_CAPACITY_BACKOFF_IDLE_REASON,
+    }
+)
 
 
 # --- restored IMPLEMENTATION_RETRY_DEFERRED_IDLE_PREFIX ---
@@ -19481,15 +19503,22 @@ class PortalImplementationSupervisor:
         timeout_seconds: float,
         timeout_error: type[TimeoutError],
         callback,
+        allow_unbounded_fallback: bool = True,
     ):
         if timeout_seconds <= 0.0:
             return callback()
         if threading.current_thread() is not threading.main_thread():
+            if not allow_unbounded_fallback:
+                raise RuntimeError(f"{phase} cannot enforce its positive timeout outside the main thread; callback was not run")
             return callback()
         if not hasattr(signal, "setitimer") or not hasattr(signal, "SIGALRM"):
+            if not allow_unbounded_fallback:
+                raise RuntimeError(f"{phase} cannot enforce its positive timeout without an alarm timer; callback was not run")
             return callback()
         previous_timer = signal.getitimer(signal.ITIMER_REAL)
         if previous_timer[0] > 0:
+            if not allow_unbounded_fallback:
+                raise RuntimeError(f"{phase} cannot enforce its positive timeout while an alarm timer is active; callback was not run")
             return callback()
 
         def _handle_timeout(_signum, _frame):
@@ -19510,6 +19539,7 @@ class PortalImplementationSupervisor:
             timeout_seconds=float(self.config.objective_refill_timeout_seconds or 0.0),
             timeout_error=ObjectiveRefillTimeoutError,
             callback=lambda: run_objective_daemon(args),
+            allow_unbounded_fallback=False,
         )
 
     def _refresh_objective_goal_completion_artifacts(self) -> dict[str, Any]:
@@ -19882,9 +19912,10 @@ class PortalImplementationSupervisor:
                 if not target:
                     return {**empty, "reason": "quack_endpoint_absent"}
             else:
-                store_path = Path(str(program.store_id or ""))
-                if not str(store_path):
+                store_id = str(program.store_id or "")
+                if not store_id:
                     return {**empty, "reason": "database_store_absent"}
+                store_path = Path(store_id)
                 target = (
                     store_path
                     if store_path.is_absolute()

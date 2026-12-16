@@ -1573,6 +1573,11 @@ def test_idle_daemon_pass_logging_is_compact_and_throttled(caplog):
         "completion_receipt_writes": [],
         "retry_budget_resets": [],
         "large_diagnostic": "x" * 10_000,
+        "assignment_wait": {
+            "status": "awaiting_assignment", "request_id": "assignment:one",
+            "generation": 1, "reason": "no_ready_tasks", "event_created": True,
+            "lane": {"private_diagnostic": "y" * 10_000},
+        },
     }
     logger = logging.getLogger("test-idle-daemon-pass-logging")
     with caplog.at_level(logging.INFO, logger=logger.name):
@@ -1592,6 +1597,9 @@ def test_idle_daemon_pass_logging_is_compact_and_throttled(caplog):
     assert caplog.text.count("pass complete:") == 1
     assert "no_shard_selectable_ready_tasks" in caplog.text
     assert "large_diagnostic" not in caplog.text
+    assert "assignment:one" in caplog.text
+    assert "awaiting_assignment" in caplog.text
+    assert "private_diagnostic" not in caplog.text
 
 
 def test_changed_daemon_pass_logging_keeps_full_diagnostics(caplog):

@@ -90,6 +90,113 @@ def skip_provisional_goal_closeout(
     return "task_statuses_unavailable"
 
 
+PROVISIONAL_GOAL_RECEIPT_SCHEMA = (
+    "ipfs_accelerate_py/agent-supervisor/provisional-goal-completion@1"
+)
+_PROVISIONAL_SOURCE_STATUSES = frozenset({"open", "active", "reopened"})
+_PROVISIONAL_SETTLED_STATUSES = frozenset(
+    {
+        "provisionally_complete",
+        "verified_complete",
+        "completed",
+        "complete",
+        "done",
+    }
+)
+
+
+def plan_provisional_goal_closeout(
+    goals: Sequence[Mapping[str, Any]],
+    tasks: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Plan provisional completion for goals whose tasks are already terminal.
+
+    Leaves come before parents. A parent is included only after every child
+    is settled. A goal with a blocked task stays open. A goal with no tasks
+    and no children stays open. The plan grants no completion authority.
+    """
+
+    by_cid = {str(goal["goal_cid"]): goal for goal in goals}
+    children: dict[str, list[str]] = {cid: [] for cid in by_cid}
+    for goal in goals:
+        parent = str(goal.get("parent_goal_cid") or "")
+        cid = str(goal["goal_cid"])
+        if parent and parent in children and parent != cid:
+            children[parent].append(cid)
+    task_counts: dict[str, dict[str, int]] = {}
+    nonterminal: set[str] = set()
+    for task in tasks:
+        cid = str(task.get("goal_cid") or "")
+        if cid not in by_cid:
+            continue
+        status = str(task.get("status") or "").strip().lower()
+        counts = task_counts.setdefault(cid, {})
+        counts[status] = counts.get(status, 0) + 1
+        if status not in TERMINAL_TASK_STATUSES:
+            nonterminal.add(cid)
+    settled = {
+        cid
+        for cid, goal in by_cid.items()
+        if str(goal.get("status") or "").strip().lower() in _PROVISIONAL_SETTLED_STATUSES
+    }
+    planned: list[dict[str, Any]] = []
+    changed = True
+    while changed:
+        changed = False
+        ready: list[str] = []
+        for cid, goal in by_cid.items():
+            if cid in settled or cid in nonterminal:
+                continue
+            if str(goal.get("status") or "").strip().lower() not in _PROVISIONAL_SOURCE_STATUSES:
+                continue
+            kids = children[cid]
+            if any(kid not in settled for kid in kids):
+                continue
+            if not kids and not task_counts.get(cid):
+                continue
+            ready.append(cid)
+        ready.sort(key=lambda cid: str(by_cid[cid].get("goal_alias") or cid))
+        for cid in ready:
+            goal = by_cid[cid]
+            planned.append(
+                {
+                    "goal_cid": cid,
+                    "goal_alias": str(goal.get("goal_alias") or ""),
+                    "expected_revision": int(goal["revision"]),
+                    "task_counts": dict(task_counts.get(cid) or {}),
+                    "child_goal_aliases": sorted(
+                        str(by_cid[kid].get("goal_alias") or kid) for kid in children[cid]
+                    ),
+                }
+            )
+            settled.add(cid)
+            changed = True
+    return planned
+
+
+def provisional_goal_receipt(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Receipt for one provisional close. Authority and acceptance stay false."""
+
+    counts = {
+        str(key): int(value)
+        for key, value in dict(item.get("task_counts") or {}).items()
+    }
+    return {
+        "schema": PROVISIONAL_GOAL_RECEIPT_SCHEMA,
+        "completion_authority": False,
+        "admitted": False,
+        "formalized": False,
+        "gold_or_teacher_admission_granted": False,
+        "constitution_roundtrip_ok": False,
+        "legal_acceptance_claimed": False,
+        "tasks_complete": True,
+        "goal_alias": str(item.get("goal_alias") or ""),
+        "state": GoalState.PROVISIONALLY_COMPLETE.value,
+        "task_counts": counts,
+        "child_goal_aliases": [str(alias) for alias in item.get("child_goal_aliases") or ()],
+    }
+
+
 _GOAL_STATE_ALIASES = {
     "active": GoalState.ACTIVE,
     "todo": GoalState.ACTIVE,
