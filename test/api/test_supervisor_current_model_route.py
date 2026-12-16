@@ -94,3 +94,16 @@ def test_autoformalization_board_defaults_resolve_the_same_ordered_pair():
         assert provider["fallback_trigger"] == "primary_quota_exhausted", board
         route = llm_router.resolve_agent_implementation_route(default_route="legacy")
         assert all(provider[key] == value for key, value in route.as_dict().items()), board
+
+
+def test_supervisor_help_reports_current_auto_route_and_quota_requirement(capsys, monkeypatch):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon import implementation_supervisor
+
+    monkeypatch.setenv("COLUMNS", "160")
+    with pytest.raises(SystemExit) as help_exit:
+        implementation_supervisor.parse_args(["--help"])
+    assert help_exit.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    route = llm_router.resolve_agent_implementation_route(default_route="legacy")
+    assert f"authenticated {route.primary_model_id}" in text
+    assert f"{route.fallback_model_id} only after confirmed Grok quota exhaustion" in text
