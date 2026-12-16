@@ -687,3 +687,252 @@ def test_exact_warm_reuse_and_semantic_change_invalidate_only_descendants(
     assert metrics.invalidated == 3
     assert metrics.exact_reuses >= 7
     assert metrics.stale_authoritative_hits == 0
+
+
+def test_default_store_survives_new_instance_and_scratch_directory_removal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import shutil
+    import tempfile
+
+    durable_root = tmp_path / "persistent-state" / "runtime-cas"
+    monkeypatch.setenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", str(durable_root))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "unused-xdg-state"))
+    first_scratch = tmp_path / "first-boot-scratch"
+    second_scratch = tmp_path / "second-boot-scratch"
+    first_scratch.mkdir()
+    second_scratch.mkdir()
+
+    with monkeypatch.context() as scratch_environment:
+        scratch_environment.setattr(tempfile, "tempdir", str(first_scratch))
+        first = RuntimeCAS(current_tree_id=TREE, clock=lambda: 1_000.0)
+        record = first.put(
+            {"receipt": "must survive scratch cleanup"},
+            binding=_binding(),
+            namespace="validation",
+            artifact_kind="validation_receipt",
+            authority=RuntimeAuthority.AUTHORITATIVE,
+            projection_key="reboot-validation",
+        )
+
+    # A later instance must recover from the durable store, even if the
+    # previous process's unrelated temporary workspace has disappeared.
+    shutil.rmtree(first_scratch)
+    with monkeypatch.context() as scratch_environment:
+        scratch_environment.setattr(tempfile, "tempdir", str(second_scratch))
+        restarted = RuntimeCAS(current_tree_id=TREE, clock=lambda: 1_000.0)
+        hit = restarted.lookup(record.artifact_id)
+        projected = restarted.lookup_projection(
+            "reboot-validation", namespace="validation"
+        )
+
+    assert hit.hit, "a new default instance lost the durable artifact"
+    assert hit.tier is RuntimeTier.HOST_DURABLE
+    assert hit.artifact == record
+    assert projected.hit
+    assert projected.tier is RuntimeTier.AUTHORITATIVE_PROJECTION
+    assert projected.artifact == record
+    assert first.path == restarted.path == durable_root
+
+
+def test_default_store_uses_absolute_xdg_state_home(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", raising=False)
+    state_home = tmp_path / "xdg-state"
+    monkeypatch.setenv("XDG_STATE_HOME", str(state_home))
+    monkeypatch.setenv("HOME", str(tmp_path / "unused-home"))
+
+    store = RuntimeCAS()
+
+    assert store.path == state_home / "ipfs_accelerate" / "agent_supervisor" / "runtime-cas"
+
+
+def test_default_store_uses_home_state_when_no_environment_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", raising=False)
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+
+    store = RuntimeCAS()
+
+    assert store.path == home / ".local" / "state" / "ipfs_accelerate" / "agent_supervisor" / "runtime-cas"
+
+
+@pytest.mark.parametrize(
+    "environment_variable",
+    ("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", "XDG_STATE_HOME"),
+)
+def test_default_store_rejects_relative_environment_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    environment_variable: str,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", raising=False)
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    monkeypatch.setenv(environment_variable, "relative-state")
+
+    with pytest.raises(ValueError, match="absolute"):
+        RuntimeCAS()
+
+    assert not (tmp_path / "relative-state").exists()
+
+
+@pytest.mark.parametrize("argument", ("path", "root"))
+@pytest.mark.parametrize("relative", (False, True), ids=("absolute", "relative"))
+def test_explicit_store_path_wins_without_changing_caller_path_semantics(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    argument: str,
+    relative: bool,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    # Explicit callers retain their own path semantics, independently of
+    # whether the unused environment configuration is valid.
+    monkeypatch.setenv("IPFS_ACCELERATE_RUNTIME_CAS_ROOT", "invalid-relative-override")
+    monkeypatch.setenv("XDG_STATE_HOME", "also-invalid-relative-state")
+    selected = Path("caller-selected") if relative else tmp_path / "caller-selected"
+
+    store = RuntimeCAS(**{argument: selected}, clock=lambda: 1_000.0)
+    record = store.put(
+        {"explicit": argument}, binding=_binding(), namespace="analysis"
+    )
+    restarted = RuntimeCAS(**{argument: selected}, clock=lambda: 1_000.0)
+
+    assert store.path == selected
+    assert restarted.path == selected
+    assert restarted.lookup(record.artifact_id).artifact == record
+
+
+def test_directory_sync_failure_after_replace_does_not_return_success_receipt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import errno
+    import os
+    import stat
+
+    store = RuntimeCAS(tmp_path / "store", clock=lambda: 1_000.0)
+    real_fsync = os.fsync
+    real_replace = os.replace
+    replacements: list[Path] = []
+    synced_files: list[int] = []
+    failed_directories: list[Path] = []
+
+    def record_replace(source, destination):
+        real_replace(source, destination)
+        replacements.append(Path(destination))
+
+    def fail_replaced_parent_sync(descriptor: int) -> None:
+        metadata = os.fstat(descriptor)
+        if stat.S_ISDIR(metadata.st_mode) and replacements:
+            parent = replacements[-1].parent
+            parent_metadata = parent.stat()
+            if (metadata.st_dev, metadata.st_ino) == (
+                parent_metadata.st_dev, parent_metadata.st_ino
+            ):
+                failed_directories.append(parent)
+                raise OSError(errno.EIO, "injected directory fsync failure")
+        if stat.S_ISREG(metadata.st_mode):
+            synced_files.append(descriptor)
+        real_fsync(descriptor)
+
+    monkeypatch.setattr(os, "replace", record_replace)
+    monkeypatch.setattr(os, "fsync", fail_replaced_parent_sync)
+    returned_receipts: list[RuntimeArtifactRecord] = []
+
+    with pytest.raises(OSError, match="injected directory fsync failure"):
+        returned_receipts.append(
+            store.put(
+                {"receipt": "must not report durable success"},
+                binding=_binding(),
+                namespace="validation",
+                artifact_kind="validation_receipt",
+                authority=RuntimeAuthority.AUTHORITATIVE,
+            )
+        )
+
+    assert synced_files, "the file itself must be synced before publishing it"
+    assert replacements and replacements[0].is_file()
+    assert failed_directories == [replacements[0].parent]
+    assert returned_receipts == []
+    assert store.metrics().writes == 0
+
+
+def test_directory_sync_without_optional_open_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+    import stat
+
+    root = tmp_path / "store"
+    real_fsync = os.fsync
+    synced_dirs = []
+
+    def record_sync(fd: int) -> None:
+        metadata = os.fstat(fd)
+        real_fsync(fd)
+        if stat.S_ISDIR(metadata.st_mode):
+            synced_dirs.append(metadata)
+
+    with monkeypatch.context() as platform:
+        platform.delattr(os, "O_DIRECTORY", raising=False)
+        platform.setattr(os, "fsync", record_sync)
+        store = RuntimeCAS(root)
+        record = store.put({"value": 1}, binding=_binding(), namespace="analysis")
+
+    assert any(os.path.samestat(entry, root.stat()) for entry in synced_dirs)
+    assert RuntimeCAS(root).lookup(record.artifact_id).hit
+
+
+def test_existing_store_under_search_only_parent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import errno
+    import os
+
+    parent = tmp_path / "search-only"
+    root = parent / "writable-store"
+    root.mkdir(parents=True)
+    real_open = os.open
+
+    # Model a directory we may traverse but cannot list, even when running as root.
+    def open_as_owner(path, *args, **kwargs):
+        if path == parent:
+            raise PermissionError(errno.EACCES, "parent allows traversal only")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", open_as_owner)
+    store = RuntimeCAS(root)
+    record = store.put({"result": "saved"}, binding=_binding(), namespace="analysis")
+    assert RuntimeCAS(root).lookup(record.artifact_id).hit
+
+
+def test_failed_directory_creation_sync_is_retried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import errno
+    import os
+
+    root = tmp_path / "shared"
+    real_fsync = os.fsync
+
+    def fail_parent_sync(fd: int) -> None:
+        if root.exists() and os.path.samestat(os.fstat(fd), tmp_path.stat()):
+            raise PermissionError(errno.EACCES, "directory sync refused")
+        real_fsync(fd)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(os, "fsync", fail_parent_sync)
+        for _ in range(2):
+            with pytest.raises(PermissionError, match="directory sync refused"):
+                DirectorySharedImmutableStore(root)
+            assert root.is_dir()
+
+    assert DirectorySharedImmutableStore(root).path == root

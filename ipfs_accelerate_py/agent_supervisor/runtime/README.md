@@ -59,6 +59,38 @@ Multi-lane execution fabric: multi-supervisor runners, event log, CAS, and resou
 from ipfs_accelerate_py.agent_supervisor.runtime.<module> import ...
 ```
 
+### Persistent runtime artifacts and restart recovery
+
+`RuntimeCAS()` stores host records under
+`~/.local/state/ipfs_accelerate/agent_supervisor/runtime-cas`. An absolute
+`XDG_STATE_HOME` changes the state-directory prefix. An absolute
+`IPFS_ACCELERATE_RUNTIME_CAS_ROOT` selects the entire store path and takes
+precedence over `XDG_STATE_HOME`. A relative value for the selected environment
+setting raises `ValueError`. Explicit `RuntimeCAS(path)` and
+`RuntimeCAS(root=...)` arguments still accept relative paths and take
+precedence over both settings.
+
+`ProgramAnalysisCache()` keeps receipts, runtime artifacts and bounded blobs
+under `program-analysis` in the same persistent root. Pass an explicit `path`
+to keep a caller-owned cache, including a disposable cache for tests.
+
+Write resumable results, receipt bodies and checkpoint references to the
+store before sharing their identities or deleting a scratch workspace.
+After a restart, reopen the same store and call `lookup(artifact_id)` or use
+the complete computation key. The digest, dependency, invalidation, freshness
+and authority checks still apply.
+
+RuntimeCAS requires POSIX file locks and a filesystem that supports directory
+sync. For host writes, it syncs file contents before replacement and the
+containing directory afterward. A sync error fails the write even if the
+new file is already visible. These guarantees apply only to artifacts actually
+written to this store. Keep code in Git and back up checkpoints and proof-cache
+exports separately to protect against disk failure.
+
+Before replaying an interrupted provider call, reacquiring a claim or accepting
+a legal interpretation, check current authority with the responsible owner.
+Recovering a receipt alone grants no permission to act.
+
 Relative imports stay package-local (`from .<module> import ...`).
 
 `intent_requirement_context` projects exact accepted source and task bindings for

@@ -26,6 +26,7 @@ import hashlib
 import json
 import math
 import os
+import stat
 import tempfile
 import threading
 import time
@@ -61,6 +62,25 @@ DEPENDENCY_CAS_REQUIREMENT_ID: Final = (
 )
 DEFAULT_MAX_PAYLOAD_BYTES: Final = 64 * 1024 * 1024
 DEFAULT_LOCK_TIMEOUT_SECONDS: Final = 30.0
+
+
+def default_runtime_cas_path() -> Path:
+    """Select persistent host state independently of a worker's scratch cwd."""
+
+    override = os.environ.get("IPFS_ACCELERATE_RUNTIME_CAS_ROOT")
+    if override:
+        selected = Path(override)
+        if not selected.is_absolute():
+            raise ValueError("IPFS_ACCELERATE_RUNTIME_CAS_ROOT must be absolute")
+        return selected
+    state_home = os.environ.get("XDG_STATE_HOME")
+    if state_home:
+        state = Path(state_home)
+        if not state.is_absolute():
+            raise ValueError("XDG_STATE_HOME must be absolute")
+    else:
+        state = Path.home() / ".local" / "state"
+    return state / "ipfs_accelerate" / "agent_supervisor" / "runtime-cas"
 
 
 class RuntimeCASError(RuntimeError):
@@ -1019,7 +1039,7 @@ class DirectorySharedImmutableStore:
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.path = Path(path)
-        self.path.mkdir(parents=True, exist_ok=True, mode=0o700)
+        _mkdir_durable(self.path)
 
     def _path(self, artifact_id: str) -> Path:
         digest = artifact_id.removeprefix("runtime-artifact:sha256:")
@@ -1035,7 +1055,7 @@ class DirectorySharedImmutableStore:
 
     def put(self, artifact_id: str, payload: bytes) -> None:
         path = self._path(artifact_id)
-        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        _mkdir_durable(path.parent)
         try:
             existing = path.read_bytes()
         except FileNotFoundError:
@@ -1043,6 +1063,7 @@ class DirectorySharedImmutableStore:
         if existing is not None:
             if existing != payload:
                 raise ImmutableStoreError("shared immutable artifact cannot be overwritten")
+            _sync_directory(path.parent)
             return
         _atomic_write(path, payload)
 
@@ -1050,8 +1071,46 @@ class DirectorySharedImmutableStore:
 SharedCAS = DirectorySharedImmutableStore
 
 
+def _sync_directory(path: Path, *, existing_parent: bool = False) -> None:
+    """Commit directory entries as well as file contents before acknowledging."""
+
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except PermissionError:
+        # Reopening an existing store requires only search access to its
+        # ancestors. Never waive the sync for a directory we just modified.
+        if existing_parent:
+            return
+        raise
+    try:
+        if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+            raise NotADirectoryError(path)
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def _mkdir_durable(path: Path) -> None:
+    """Persist newly created ancestors, including their parent entries."""
+
+    missing: list[Path] = []
+    current = path.absolute()
+    while not current.exists():
+        missing.append(current)
+        current = current.parent
+    # Also complete a directory creation whose previous acknowledgement failed
+    # before syncing its parent. It may already be visible to this retry.
+    _sync_directory(current)
+    _sync_directory(current.parent, existing_parent=True)
+    for directory in reversed(missing):
+        directory.mkdir(mode=0o700, exist_ok=True)
+        _sync_directory(directory)
+        _sync_directory(directory.parent)
+
+
 def _atomic_write(path: Path, payload: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    _mkdir_durable(path.parent)
     descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(descriptor, "wb") as stream:
@@ -1059,6 +1118,7 @@ def _atomic_write(path: Path, payload: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
+        _sync_directory(path.parent)
     finally:
         try:
             os.unlink(temporary)
@@ -1094,7 +1154,7 @@ class RuntimeCAS:
             raise ValueError("pass path or root, not both")
         selected = root if root is not None else path
         if selected is None:
-            selected = tempfile.mkdtemp(prefix="supervisor-runtime-cas-")
+            selected = default_runtime_cas_path()
         if (
             isinstance(max_payload_bytes, bool)
             or not isinstance(max_payload_bytes, int)
@@ -1125,7 +1185,7 @@ class RuntimeCAS:
             self.quarantine_path,
             self.locks_path,
         ):
-            directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            _mkdir_durable(directory)
         self.shared_store = shared_store
         self.current_tree_id = (
             _required_text(current_tree_id, "current_tree_id")
@@ -1842,6 +1902,10 @@ class RuntimeCAS:
                 encoded = canonical_runtime_json_bytes(artifact.to_dict()) + b"\n"
             if RuntimeTier.HOST_DURABLE in selected_tiers and existing is None:
                 _atomic_write(self._object_path(artifact.artifact_id), encoded)
+            elif RuntimeTier.HOST_DURABLE in selected_tiers:
+                # A preceding attempt may have failed after replace but before
+                # directory sync. Retrying must finish that durability barrier.
+                _sync_directory(self._object_path(artifact.artifact_id).parent)
             if RuntimeTier.SHARED_IMMUTABLE in selected_tiers:
                 self._shared_put(artifact.artifact_id, encoded)
             pointer_content = {
@@ -2545,4 +2609,5 @@ __all__ = [
     "build_artifact_key",
     "build_runtime_artifact_key",
     "canonical_runtime_json_bytes",
+    "default_runtime_cas_path",
 ]

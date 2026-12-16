@@ -100,6 +100,8 @@ from ..runtime.runtime_cas import (
     RuntimeCAS,
     RuntimeCASLookup,
     RuntimeTier,
+    _mkdir_durable,
+    default_runtime_cas_path,
 )
 from ..self_improvement.supervisor_v2_contracts import (
     EvidenceFreshness,
@@ -1383,9 +1385,11 @@ class ProgramAnalysisCache:
         shared_store: Any | None = None,
     ) -> None:
         if path is None:
-            path = tempfile.mkdtemp(prefix="program-analysis-cache-")
-        self.path = Path(path)
-        self.path.mkdir(parents=True, exist_ok=True, mode=0o700)
+            self.path = default_runtime_cas_path() / "program-analysis"
+            _mkdir_durable(self.path)
+        else:
+            self.path = Path(path)
+            self.path.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             os.chmod(self.path, 0o700)
         except OSError:
