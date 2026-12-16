@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
 from ...agent_implementation_route import (
+    AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
+    AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
     AgentSupervisorNativeDependencyLaunch,
     verify_agent_supervisor_native_dependency_sealed_fd,
 )
@@ -24060,8 +24062,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help=(
             "Command used by the daemon for implementation. When omitted, "
             "IPFS_ACCELERATE_AGENT_IMPLEMENTATION_PROVIDER selects the "
-            "provider policy; auto prefers ready Grok and otherwise starts "
-            "with Codex."
+            "provider policy. Automatic routing uses authenticated "
+            f"{AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID} first and permits "
+            f"{AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID} only after confirmed Grok quota exhaustion."
         ),
     )
     parser.add_argument(
