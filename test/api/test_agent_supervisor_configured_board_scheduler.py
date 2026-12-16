@@ -10785,7 +10785,7 @@ def test_produced_reassignment_prefix_matches_recovery_binding_contract(tmp_path
     """Join a real fenced owner transfer to current recovery selection."""
     from ipfs_accelerate_py.agent_supervisor.control.profile_authority import DEFAULT_SCOPED_ROUTE_ID
     repo, _board, _receipt, donor, recipient, process = _fenced_plan_children(
-        tmp_path, models=("grok-4.7", "gpt-6.1-sol"), route_id=DEFAULT_SCOPED_ROUTE_ID,
+        tmp_path, models=("grok-4.7", "gpt-6.1-terra"), route_id=DEFAULT_SCOPED_ROUTE_ID,
     )
     generation = 1
     token = hashlib.sha256(

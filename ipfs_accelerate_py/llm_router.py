@@ -1473,7 +1473,7 @@ class AgentCLIRouteReadiness:
     reason_code: str
     failure_kind: AgentCLIProviderFailureKind | None
     grok_model: str = "grok-4.7"
-    codex_model: str = "gpt-6.1-sol"
+    codex_model: str = _agent_implementation_route.AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
     codex_reasoning_effort: str = "high"
 
 
@@ -2243,7 +2243,7 @@ def probe_grok_codex_agent_route_readiness(
     grok_bin: str | None = None,
     codex_bin: str | None = None,
     grok_model: str = "grok-4.7",
-    codex_model: str = "gpt-6.1-sol",
+    codex_model: str = _agent_implementation_route.AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
     codex_reasoning_effort: str = "high",
     timeout_seconds: float = 10.0,
     command_prefix: Sequence[str] = (),
@@ -2321,7 +2321,7 @@ def probe_grok_codex_agent_route_readiness(
         reason_code=reason,
         failure_kind=grok_failure,
         grok_model=str(grok_model).strip() or "grok-4.7",
-        codex_model=str(codex_model).strip() or "gpt-6.1-sol",
+        codex_model=str(codex_model).strip() or _agent_implementation_route.AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
         codex_reasoning_effort=(
             str(codex_reasoning_effort).strip() or "high"
         ),
@@ -14066,6 +14066,49 @@ def generate_text(
                 kwargs=kwargs,
             )
         raise
+
+
+
+def _generate_supervisor_default_text(
+    prompt: str, *, allow_terra_fallback: bool, **options: Any
+) -> str:
+    """Run the supervisor's unpinned text route within one child deadline.
+
+    Each attempt pins both the backend and the model. Implementation commands
+    use the separate, evidence-bound route in agent_implementation_route.
+    """
+    from .endpoint_usage.routing import is_fallback_safe
+
+    if _kwargs_are_side_effecting(options):
+        raise ValueError("The default supervisor text route requires a read-only request")
+    options.update(
+        provider="grok_cli",
+        model_name=_agent_implementation_route.AGENT_IMPLEMENTATION_CANONICAL_PRIMARY_MODEL_ID,
+        allow_cross_provider_fallback=False,
+        allow_local_fallback=False,
+    )
+    deadline = time.monotonic() + float(options["timeout"])
+    try:
+        return generate_text(prompt, **options)
+    except Exception as exc:
+        if not allow_terra_fallback or getattr(exc, "side_effects_started", False):
+            raise
+        missing_cli = (
+            isinstance(exc, ValueError) and str(exc) == "Unknown LLM provider: grok_cli"
+        ) or (
+            isinstance(exc, LLMRouterError) and str(exc) == "Grok CLI not found on PATH"
+        )
+        if not missing_cli and not is_fallback_safe(_classify_llm_invoke_exception(exc)):
+            raise
+        remaining = int(deadline - time.monotonic())
+        if remaining <= 0:
+            raise
+        options.update(
+            provider="codex_cli",
+            model_name=_agent_implementation_route.AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
+            timeout=remaining,
+        )
+        return generate_text(prompt, **options)
 
 
 def generate_text_with_observation(prompt: str, *, observation_request_id: Optional[str] = None, **kwargs: object):

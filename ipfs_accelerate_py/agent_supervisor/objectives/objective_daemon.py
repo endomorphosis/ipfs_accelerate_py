@@ -3930,12 +3930,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--plan-router-model",
-        default=os.environ.get("IPFS_DATASETS_PY_LLM_MODEL", "gpt-5.3-codex-spark"),
+        default=os.environ.get("IPFS_DATASETS_PY_LLM_MODEL", ""),
         help="llm_router model for structured planning.",
     )
     parser.add_argument("--plan-router-max-new-tokens", type=int, default=4096)
     parser.add_argument("--plan-router-timeout", type=int, default=300)
-    parser.add_argument("--plan-router-temperature", type=float, default=0.1)
+    parser.add_argument("--plan-router-temperature", type=float, default=0.0)
     parser.add_argument(
         "--plan-router-allow-local-fallback",
         action="store_true",
@@ -4227,12 +4227,12 @@ def run_objective_daemon(args: argparse.Namespace) -> dict[str, Any]:
         router_config = StructuredPlanRouterConfig(
             repo_root=repo_root,
             provider=str(getattr(args, "plan_router_provider", "") or "") or None,
-            model=str(getattr(args, "plan_router_model", "gpt-5.3-codex-spark")),
+            model=str(getattr(args, "plan_router_model", "")),
             branch_count=max(1, int(getattr(args, "plan_branch_count", 3))),
             max_new_tokens=int(getattr(args, "plan_router_max_new_tokens", 4096)),
             timeout_seconds=int(getattr(args, "plan_router_timeout", 300)),
             allow_local_fallback=bool(getattr(args, "plan_router_allow_local_fallback", False)),
-            temperature=float(getattr(args, "plan_router_temperature", 0.1)),
+            temperature=float(getattr(args, "plan_router_temperature", 0.0)),
         )
     plan_decisions = plan_objective_records(
         records,
@@ -4285,7 +4285,7 @@ def run_objective_daemon(args: argparse.Namespace) -> dict[str, Any]:
         escalation_router_config = StructuredPlanRouterConfig(
             repo_root=repo_root,
             provider=str(getattr(args, "plan_router_provider", "") or "") or None,
-            model=str(getattr(args, "plan_router_model", "gpt-5.3-codex-spark")),
+            model=str(getattr(args, "plan_router_model", "")),
             branch_count=max(1, min(
                 int(getattr(args, "plan_branch_count", 3)),
                 max(1, analysis_policy.max_novel_proposals),
@@ -4296,7 +4296,7 @@ def run_objective_daemon(args: argparse.Namespace) -> dict[str, Any]:
             ),
             timeout_seconds=int(getattr(args, "plan_router_timeout", 300)),
             allow_local_fallback=bool(getattr(args, "plan_router_allow_local_fallback", False)),
-            temperature=float(getattr(args, "plan_router_temperature", 0.1)),
+            temperature=float(getattr(args, "plan_router_temperature", 0.0)),
         )
         escalation_result = run_objective_analysis_escalation(
             repo_root=repo_root,

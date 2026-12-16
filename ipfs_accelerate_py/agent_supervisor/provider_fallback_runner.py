@@ -30,6 +30,7 @@ if str(_PACKAGE_ROOT) not in sys.path:
 from ipfs_accelerate_py.llm_router import (  # noqa: E402
     AGENT_CLI_PROVIDER_ROUTE_SCHEMA,
     AGENT_CLI_STDERR_LINE_LIMIT,
+    AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID,
     GROK_QUOTA_AUTH_OR_UNAVAILABLE_AGENT_ROUTE_POLICY,
     GROK_QUOTA_ONLY_AGENT_ROUTE_POLICY,
     AgentCLIActivityState,
@@ -669,7 +670,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--probe-codex-bin", default="")
     parser.add_argument("--probe-grok-model", default="grok-4.7")
     parser.add_argument(
-        "--probe-codex-model", default="gpt-6.1-sol"
+        "--probe-codex-model", default=AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
     )
     parser.add_argument(
         "--probe-codex-reasoning-effort", default="high"
@@ -794,7 +795,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 codex_bin=str(args.probe_codex_bin or ""),
                 grok_model=str(args.probe_grok_model or "grok-4.7"),
                 codex_model=str(
-                    args.probe_codex_model or "gpt-6.1-sol"
+                    args.probe_codex_model or AGENT_IMPLEMENTATION_CANONICAL_FALLBACK_MODEL_ID
                 ),
                 codex_reasoning_effort=str(
                     args.probe_codex_reasoning_effort or "high"

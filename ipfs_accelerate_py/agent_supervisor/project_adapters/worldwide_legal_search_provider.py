@@ -194,7 +194,7 @@ def _provider_settings(config: Mapping[str, Any]) -> dict[str, Any]:
         # than failing locally before it can select emergency Codex.
         "grok_bin": str(provider.get("grok_bin") or find_grok_cli() or "grok"),
         "codex_bin": str(provider.get("codex_bin") or shutil.which("codex") or ""),
-        "codex_model": str(provider.get("codex_model") or os.environ.get("IPFS_ACCELERATE_AGENT_CODEX_MODEL") or "gpt-6.1-sol"),
+        "codex_model": str(provider.get("codex_model") or os.environ.get("IPFS_ACCELERATE_AGENT_CODEX_MODEL") or "gpt-6.1-terra"),
         "codex_reasoning_effort": str(provider.get("codex_reasoning_effort") or os.environ.get("IPFS_ACCELERATE_AGENT_CODEX_REASONING_EFFORT") or "high"),
         "max_turns": int(provider.get("max_turns", 100000)),
         "codex_sandbox": str(provider.get("codex_sandbox", "workspace-write")),

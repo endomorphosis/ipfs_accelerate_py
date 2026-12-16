@@ -129,7 +129,7 @@ python scripts/ops/agent_supervisor/asref_multi_lane.py launch \
 
 | Env / flag | Meaning |
 |---|---|
-| `IPFS_ACCELERATE_AGENT_IMPLEMENTATION_PROVIDER=auto` | Default: Grok 4.5 first; `gpt-5.6-terra` at medium only after verified Grok quota exhaustion |
+| `IPFS_ACCELERATE_AGENT_IMPLEMENTATION_PROVIDER=auto` | Grok 4.7 first, then `gpt-6.1-terra` at medium reasoning only after verified Grok quota exhaustion |
 | `=grok` / `goose` / `codex` / `copilot` | Explicit provider routes; forced Grok does not fall back |
 | `IMPLEMENTATION_DAEMON_COMMAND=...` | Full command override |
 

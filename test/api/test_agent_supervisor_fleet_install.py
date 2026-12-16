@@ -142,9 +142,9 @@ from ipfs_accelerate_py import agent_implementation_route
 release = pathlib.Path(sys.argv[1]).resolve()
 assert pathlib.Path(fleet_repair.__file__).resolve().is_relative_to(release)
 assert pathlib.Path(agent_implementation_route.__file__).resolve().is_relative_to(release)
-policy = {"argv": ["codex", "exec", "--model", "gpt-6.1-sol", "-c", 'model_reasoning_effort="high"'],
+policy = {"argv": ["codex", "exec", "--model", "gpt-6.1-terra", "-c", 'model_reasoning_effort="high"'],
           "implementation_route": {"primary_provider_id": "grok_cli", "primary_model_id": "grok-4.7",
-              "fallback_provider_id": "codex", "fallback_model_id": "gpt-6.1-sol",
+              "fallback_provider_id": "codex", "fallback_model_id": "gpt-6.1-terra",
               "fallback_trigger": "primary_quota_exhausted", "fallback_reasoning_effort": "high"}}
 route = fleet_repair._bound_implementation_route(policy)
 assert route.primary_model_id == "grok-4.7" and route.fallback_reasoning_effort == "high"

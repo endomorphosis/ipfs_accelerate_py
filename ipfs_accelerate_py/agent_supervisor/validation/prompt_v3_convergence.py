@@ -1898,9 +1898,9 @@ _PROVIDER_FALLBACK_AUTHORIZATION_ROUTE: Final = {
 # which model tuple it binds. Live invocation admission remains router-owned.
 _CURRENT_PROVIDER_FALLBACK_AUTHORIZATION_ROUTE: Final = {
     **_PROVIDER_FALLBACK_AUTHORIZATION_ROUTE,
-    "route_id": "agent-supervisor-prompt-v3-grok47-sol61-high-auth-or-hard-quota-v1",
+    "route_id": "agent-supervisor-prompt-v3-grok47-terra61-high-auth-or-hard-quota-v1",
     "primary_model_id": "grok-4.7",
-    "fallback_model_id": "gpt-6.1-sol",
+    "fallback_model_id": "gpt-6.1-terra",
 }
 
 

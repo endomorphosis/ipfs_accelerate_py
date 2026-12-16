@@ -25,7 +25,7 @@ from test.api.test_agent_supervisor_configured_board_scheduler import (
 
 def _transfer(tmp_path: Path):
     repo, _board, _receipt, donor, recipient, process = _fenced_plan_children(
-        tmp_path, models=("grok-4.7", "gpt-6.1-sol"), route_id=DEFAULT_SCOPED_ROUTE_ID,
+        tmp_path, models=("grok-4.7", "gpt-6.1-terra"), route_id=DEFAULT_SCOPED_ROUTE_ID,
     )
     token = hashlib.sha256(f"{donor.revision_cid}:{donor.slice_id}:1".encode()).hexdigest()[:12]
     lane_id = f"recovery-1-{token}"

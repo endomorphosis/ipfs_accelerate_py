@@ -67,7 +67,7 @@ SIGNING_KEY_ENV = "AGENT_SUPERVISOR_LOCAL_PROFILE_KEY"
 _BASE58_ALPHABET = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 _ED25519_PUB_MULTICODEC = b"\xed\x01"
 DEFAULT_SCOPED_ROUTE_ID = (
-    "agent-supervisor-prompt-v3-grok47-sol61-high-auth-or-hard-quota-v1"
+    "agent-supervisor-prompt-v3-grok47-terra61-high-auth-or-hard-quota-v1"
 )
 EAAEF_SCOPED_ROUTE_ID = (
     "agent-supervisor-eaaef-v1-grok46-terra56-high-auth-or-hard-quota-v1"
@@ -77,7 +77,7 @@ ALLOWED_SCOPED_ROUTE_IDS = frozenset(
 )
 DEFAULT_REVIEWER_PROVIDER = "local_operator"
 DEFAULT_FALLBACK_PROVIDER_ID = "codex"
-DEFAULT_FALLBACK_MODEL_ID = "gpt-6.1-sol"
+DEFAULT_FALLBACK_MODEL_ID = "gpt-6.1-terra"
 EAAEF_FALLBACK_MODEL_ID = "gpt-5.6-terra"
 DEFAULT_FALLBACK_REASONING_EFFORT = "high"
 _MAX_PROFILE_BYTES = 64 * 1024
