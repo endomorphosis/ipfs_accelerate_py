@@ -2090,16 +2090,57 @@ class ProgramAnalysisCache:
         """Tombstone one component and only its RuntimeCAS dependents."""
 
         cache_key = self._coerce_key(key)
-        with self._index_lock:
-            artifact_id = self._component_index.get(cache_key.key_id, "")
-        if not artifact_id:
-            lookup = self.lookup(
-                cache_key,
-                require_completion_evidence=False,
-                require_runtime_artifact=True,
+        binding = cache_key.build_result_binding()
+
+        def matches(artifact: RuntimeArtifactRecord) -> bool:
+            payload = artifact.payload
+            return (
+                artifact.binding == binding
+                and artifact.identity.namespace == self._runtime_namespace(cache_key)
+                and artifact.identity.authority is cache_key.authority.to_runtime()
+                and isinstance(payload, Mapping)
+                and payload.get("schema") == PROGRAM_ANALYSIS_CACHE_ENTRY_SCHEMA
+                and payload.get("key_id") == cache_key.key_id
+                and payload.get("key") == cache_key.to_dict()
             )
-            if lookup.runtime_artifact is not None:
-                artifact_id = lookup.runtime_artifact.artifact_id
+
+        def current_id() -> str:
+            # Read even an expired receipt before a normal lookup can prune it.
+            analysis_key = cache_key.to_analysis_cache_key()
+            try:
+                entry = self.analysis_cache._read_path(  # noqa: SLF001
+                    self.analysis_cache.entry_path(analysis_key), expected_key=analysis_key
+                )
+            except FileNotFoundError:
+                # Capacity eviction can leave a live root and its dependents in
+                # RuntimeCAS. A missing old object is harmless, a foreign one
+                # contradicts the index. Refresh before using any local hint.
+                with self._index_lock:
+                    hint = self._component_index.get(cache_key.key_id, "")
+                local = self.runtime_cas.inspect_artifact(hint) if hint else None
+                if local is not None and not matches(local):
+                    return ""
+                self._rebuild_component_index()
+                with self._index_lock:
+                    return self._component_index.get(cache_key.key_id, hint)
+            if _extract_program_key(entry.receipt) != cache_key:
+                return ""
+            return entry.receipt.get(_RUNTIME_ARTIFACT_FIELD) or ""
+
+        # Never redirect a failed current binding to a superseded artifact.
+        try:
+            candidate = current_id()
+            artifact = self.runtime_cas.inspect_artifact(candidate) if candidate else None
+        except (OSError, TypeError, ValueError, ReceiptValidationError):
+            candidate, artifact = "", None
+        if candidate and artifact is None and self.runtime_cas.shared_store is not None:
+            # The tombstone transaction rebuilds its graph from host objects.
+            # A warm process hit would skip restoring the shared envelope.
+            self.runtime_cas.clear_process_cache()
+            self._lookup_runtime(candidate, key=cache_key, require_fresh=False)
+            # An expired object can be restored but still refused for reuse.
+            artifact = self.runtime_cas.inspect_artifact(candidate)
+        artifact_id = artifact.artifact_id if artifact is not None and matches(artifact) else ""
         if not artifact_id:
             return {
                 "invalidated_artifact_ids": (),
