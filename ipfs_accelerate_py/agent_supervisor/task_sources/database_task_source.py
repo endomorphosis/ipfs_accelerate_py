@@ -34,7 +34,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, Final
 
-from .control_plane_contracts import content_identity
+from .control_plane_contracts import canonical_json_bytes, content_identity
 from .control_plane_migrations import duckdb_available
 from .duckdb_state import (
     QUACK_OWNER_COMMAND_COORDINATE_OWNER_INPUT,
@@ -452,6 +452,73 @@ class DatabaseTaskSourceError(IntentRepositoryError):
 
 class TaskSourceIntegrityError(DatabaseTaskSourceError, IntentRepositoryIntegrityError):
     """Schema, identity, or projection integrity failure."""
+
+
+OWNED_VALIDATION_BINDING_INPUT_KEY: Final = "owned_validation_binding"
+
+
+def owned_validation_binding_observation_digest(resolution: Mapping[str, Any]) -> str:
+    """Identify a no-admission status from Datasets' binding resolver.
+
+    All unresolved states ask the same owner for the same complete pair.
+    Transient error text and partial selections must not create new waits.
+    A resolved digest commits to both the selected locator and its expected
+    hash, so an owner can record matching evidence without exposing the path
+    in the shared inbox. This function validates the envelope, not the host.
+    """
+    flags = ("live_resources_verified", "admitted", "authority_granted", "admission_attempted")
+    core = {"schema", "status", "selection_source", "binding_path", "binding_sha256",
+            "missing_configuration", *flags}
+    config = {"operator_config_path", "operator_config_sha256"}
+    if (not isinstance(resolution, Mapping) or not core <= resolution.keys()
+            or resolution.keys() - core - config - {"error"}
+            or resolution["schema"] != "owned-validation-binding-resolution/v1"
+            or any(resolution[name] is not False for name in flags)):
+        raise TaskSourceIntegrityError("exact no-admission validation binding status required")
+
+    selection = resolution["selection_source"]
+    missing = resolution["missing_configuration"]
+    if (selection not in ("explicit", "operator_environment", "operator_config")
+            or type(missing) is not list or len(missing) > 2
+            or any(type(field) is not str for field in missing)
+            or len(set(missing)) != len(missing)
+            or config & resolution.keys() != (config if selection == "operator_config" else set())):
+        raise TaskSourceIntegrityError("invalid validation binding selection scope")
+
+    def valid_pair(path: Any, sha256: Any) -> bool:
+        return (type(path) is str and len(path) <= 4096 and path.startswith("/")
+                and "\x00" not in path and all(part not in ("", ".", "..") for part in path[1:].split("/"))
+                and type(sha256) is str and re.fullmatch(r"[0-9a-f]{64}", sha256) is not None)
+
+    if selection == "operator_config" and not valid_pair(
+        resolution["operator_config_path"], resolution["operator_config_sha256"],
+    ):
+        raise TaskSourceIntegrityError("invalid operator configuration locator or digest")
+
+    status = resolution["status"]
+    path, pin = resolution["binding_path"], resolution["binding_sha256"]
+    observation = {"input_key": OWNED_VALIDATION_BINDING_INPUT_KEY}
+    if status == "binding_resolved":
+        if missing or "error" in resolution or not valid_pair(path, pin):
+            raise TaskSourceIntegrityError("invalid resolved validation binding status")
+        observation.update(binding_path=path, binding_sha256=pin)
+    else:
+        absent_fields = {
+            "explicit": ("--binding", "--expected-binding-sha256"),
+            "operator_environment": ("IPFS_DATASETS_VALIDATION_BINDING_PATH",
+                                     "IPFS_DATASETS_VALIDATION_BINDING_SHA256"),
+            "operator_config": ("binding_path", "binding_sha256"),
+        }
+        missing_count = {"configuration_missing": 2, "configuration_incomplete": 1,
+                         "configuration_invalid": 0}
+        if (type(status) is not str or status not in missing_count or path is not None or pin is not None
+                or len(missing) != missing_count[status]
+                or any(field not in absent_fields[selection] for field in missing)
+                or (status == "configuration_invalid") != ("error" in resolution)
+                or ("error" in resolution and (type(resolution["error"]) is not str or len(resolution["error"]) > 512))):
+            raise TaskSourceIntegrityError("invalid unresolved validation binding status")
+        observation["status"] = "unresolved"
+    return "sha256:" + hashlib.sha256(canonical_json_bytes(observation)).hexdigest()
 
 
 class TaskSourceConflictError(DatabaseTaskSourceError, IntentRepositoryConflictError):
@@ -5158,6 +5225,38 @@ class DatabaseTaskSource:
         return self._coordinate_owner_input(
             task_cid=task_cid, evidence_kind=OWNER_INPUT_WAIT_KIND,
             body=body,
+        )
+
+    def coordinate_owned_validation_binding(
+        self, *, task_cid: str, owner_id: str, expected_revision: int,
+        resolution: Mapping[str, Any], request_id: str | None = None,
+        observation_evidence_id: str | None = None,
+    ) -> IntentReceipt | None:
+        """Route a trusted local binding preflight before claiming this task.
+
+        The bound caller supplies the canonical task, its current revision,
+        and the responsible host owner. Missing or invalid configuration parks
+        only this task. A resolved configuration alone makes no board change.
+        To reconsider a wait, supply its request ID and current source-bound
+        evidence recorded by the owner with the binding observation digest.
+        The normal owner still validates resources and clears the task block.
+        """
+        resolution = dict(resolution) if isinstance(resolution, Mapping) else resolution
+        observed_digest = owned_validation_binding_observation_digest(resolution)
+        if request_id is not None or observation_evidence_id is not None:
+            if (resolution["status"] != "binding_resolved"
+                    or not request_id or not observation_evidence_id):
+                raise TaskSourceIntegrityError("reconsideration requires a resolved binding and both evidence IDs")
+            return self.observe_owner_input(
+                task_cid=task_cid, request_id=request_id, owner_id=owner_id,
+                observed_input_digest=observed_digest, observation_evidence_id=observation_evidence_id,
+            )
+        if resolution["status"] == "binding_resolved":
+            return None
+        return self.request_owner_input(
+            task_cid=task_cid, owner_id=owner_id, input_key=OWNED_VALIDATION_BINDING_INPUT_KEY,
+            missing_fields=("binding_path", "binding_sha256"), observed_input_digest=observed_digest,
+            expected_revision=expected_revision,
         )
 
     def observe_owner_input(

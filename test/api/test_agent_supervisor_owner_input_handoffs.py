@@ -803,3 +803,124 @@ def test_owner_inbox_consumer_rechecks_later_task_after_callback(handoffs):
     assert result["skipped"] == [second.subject_id]
     assert result["cursor"] == second.global_sequence
     assert handoffs.repo.get_task(TASK)["status"] == "blocked"
+
+
+def _owned_validation_resolution(**changes):
+    result = {
+        "schema": "owned-validation-binding-resolution/v1",
+        "status": "configuration_missing",
+        "selection_source": "operator_environment",
+        "binding_path": None,
+        "binding_sha256": None,
+        "missing_configuration": [
+            "IPFS_DATASETS_VALIDATION_BINDING_PATH",
+            "IPFS_DATASETS_VALIDATION_BINDING_SHA256",
+        ],
+        "live_resources_verified": False,
+        "admitted": False,
+        "authority_granted": False,
+        "admission_attempted": False,
+    }
+    result.update(changes)
+    return result
+
+
+def _coordinate_owned_validation(fixture, resolution, **changes):
+    args = {
+        "task_cid": TASK,
+        "owner_id": OWNER,
+        "expected_revision": fixture.repo.get_task(TASK)["revision"],
+        "resolution": resolution,
+    }
+    args.update(changes)
+    return fixture.source.coordinate_owned_validation_binding(**args)
+
+
+def test_owned_validation_unresolved_binding_coalesces_and_other_task_remains_ready(handoffs):
+    before_task = deepcopy(dict(handoffs.repo.get_task(TASK)))
+    independent = deepcopy(dict(handoffs.repo.get_task(OTHER_TASK)))
+    missing = _owned_validation_resolution()
+    request = _coordinate_owned_validation(handoffs, missing)
+    assert request.changed is True
+
+    task = handoffs.repo.get_task(TASK)
+    assert task["status"] == "blocked"
+    _assert_preserved(before_task, task)
+    assert dict(handoffs.repo.get_task(OTHER_TASK)) == independent
+    assert {row["task_cid"] for row in handoffs.repo.select_ready_tasks()} == {OTHER_TASK}
+    row, = _view(handoffs)
+    assert row["request_id"] == request.subject_id
+    assert row["input_key"] == "owned_validation_binding"
+    assert row["missing_fields"] == ("binding_path", "binding_sha256")
+    assert row["reconsideration_requested"] is False
+    assert row["observed_input_digest"] == database_module.owned_validation_binding_observation_digest(missing)
+
+    pending_state = _state(handoffs)
+    incomplete = _owned_validation_resolution(
+        status="configuration_incomplete",
+        missing_configuration=["IPFS_DATASETS_VALIDATION_BINDING_SHA256"],
+    )
+    invalid = _owned_validation_resolution(
+        status="configuration_invalid", error="existing binding hash differs", missing_configuration=[],
+    )
+    for resolution in (missing, incomplete, invalid):
+        repeated = _coordinate_owned_validation(handoffs, resolution)
+        assert repeated.subject_id == request.subject_id
+        assert repeated.changed is False
+    assert _state(handoffs) == pending_state
+
+
+def test_owned_validation_resolved_binding_requires_evidence_and_leaves_wait_blocked(handoffs):
+    resolved = _owned_validation_resolution(
+        status="binding_resolved",
+        binding_path=str(handoffs.path.with_name("validation-binding.json")),
+        binding_sha256="b" * 64,
+        missing_configuration=[],
+    )
+    before = _state(handoffs)
+    assert _coordinate_owned_validation(handoffs, resolved) is None
+    assert _state(handoffs) == before
+
+    request = _coordinate_owned_validation(handoffs, _owned_validation_resolution())
+    digest = database_module.owned_validation_binding_observation_digest(resolved)
+    evidence = _evidence(handoffs, digest, body_changes={"input_key": "owned_validation_binding"})
+    blocked = deepcopy(dict(handoffs.repo.get_task(TASK)))
+    observation = _coordinate_owned_validation(
+        handoffs, resolved, request_id=request.subject_id,
+        observation_evidence_id=evidence.subject_id,
+    )
+    assert observation.changed is True
+    assert observation.details["reconsideration_requested"] is True
+    assert dict(handoffs.repo.get_task(TASK)) == blocked
+    row, = _view(handoffs)
+    assert row["request_id"] == request.subject_id
+    assert row["observed_input_digest"] == digest
+    assert row["reconsideration_requested"] is True
+    assert {row["task_cid"] for row in handoffs.repo.select_ready_tasks()} == {OTHER_TASK}
+
+
+def test_owned_validation_malformed_flags_and_partial_observation_do_not_mutate(handoffs):
+    request = _coordinate_owned_validation(handoffs, _owned_validation_resolution())
+    resolved = _owned_validation_resolution(
+        status="binding_resolved",
+        binding_path=str(handoffs.path.with_name("validation-binding.json")),
+        binding_sha256="b" * 64,
+        missing_configuration=[],
+    )
+    before = _state(handoffs)
+    with pytest.raises(database_module.TaskSourceIntegrityError):
+        _coordinate_owned_validation(handoffs, resolved, request_id=request.subject_id)
+    with pytest.raises(database_module.TaskSourceIntegrityError):
+        _coordinate_owned_validation(handoffs, _owned_validation_resolution(admitted=True))
+    assert _state(handoffs) == before
+
+
+def test_owned_validation_binding_wait_refuses_stale_revision_without_mutation(handoffs):
+    stale = handoffs.repo.get_task(TASK)["revision"]
+    handoffs.repo.block_task(
+        task_cid=TASK, blocker_kind="operator", blocker_id="separate-hold", reason="Retain hold",
+    )
+    before = _state(handoffs)
+    with pytest.raises(IntentRepositoryConflictError):
+        _coordinate_owned_validation(handoffs, _owned_validation_resolution(), expected_revision=stale)
+    assert _state(handoffs) == before
