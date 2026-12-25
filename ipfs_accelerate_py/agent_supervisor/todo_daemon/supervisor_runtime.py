@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
+from uuid import UUID
 
 from ..core.wrapper_utils import with_exclusive_flag_default
 from ..merge.checkout_lock import serialized_lock_update
@@ -2358,6 +2359,37 @@ def _supervised_child_identity_session_quiesced(
     ))
 
 
+def _prior_boot_orphan(
+    identity: SupervisedChildIdentity, identity_path: Path, child_pid_path: Path,
+) -> bool:
+    """Allow only a previous boot's unpaired, exact record to outlive an argv change."""
+    from ..merge.worktree_lifecycle import _read_boot_id
+
+    previous, current = identity.process_birth.boot_id, _read_boot_id()
+    if previous == current:
+        return False
+    try:
+        for value in (previous, current):
+            boot = UUID(value)
+            if not boot.int or str(boot) != value:
+                return False
+        marker = identity_path.lstat()
+    except (OSError, ValueError):
+        return False
+    if (not stat.S_ISREG(marker.st_mode) or marker.st_nlink != 1
+            or marker.st_uid != os.geteuid() or marker.st_mode & 0o022
+            or identity.record_id != _supervised_child_content_identity(
+                identity.to_dict(include_record_id=False))):
+        return False
+    try:
+        child_pid_path.lstat()
+    except FileNotFoundError:
+        return not pid_alive(identity.process_birth.pid)
+    except OSError:
+        return False
+    return False
+
+
 def adopt_supervised_child(spec: SupervisedChildSpec) -> SupervisedChild | None:
     """Return a live matching child from the PID marker instead of launching a duplicate."""
 
@@ -2390,8 +2422,11 @@ def adopt_supervised_child(spec: SupervisedChildSpec) -> SupervisedChild | None:
                 raise RuntimeError(
                     "orphaned supervised child identity is invalid"
                 )
-            if (identity.command != tuple(spec.command)
-                    or dict(identity.owner_scope) != owner_scope):
+            # An upgraded command may retire an old boot's orphan, never adopt
+            # it. The normal dead-owner and whole-session checks still apply.
+            if (dict(identity.owner_scope) != owner_scope
+                    or (identity.command != tuple(spec.command)
+                        and not _prior_boot_orphan(identity, identity_path, child_pid_path))):
                 raise RuntimeError("orphaned supervised child ownership identity mismatch")
             liveness = supervised_child_identity_liveness(identity)
             if liveness is OwnerLiveness.UNKNOWN:

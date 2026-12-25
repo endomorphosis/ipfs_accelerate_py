@@ -10,6 +10,7 @@ from pathlib import Path
 import signal
 import shlex
 import time
+from uuid import uuid4
 
 import pytest
 
@@ -163,6 +164,79 @@ def test_native_adoption_recovers_only_exact_live_missing_marker(tmp_path, marke
         assert identity.command == spec.command
         assert dict(identity.owner_scope) == supervisor._managed_daemon_owner_scope()
         assert supervisor._managed_daemon_pid_path().read_text().strip() == str(child.pid)
+
+
+def _orphan_with_changed_command(tmp_path):
+    # No child is launched. The retained command predates the objective option,
+    # while the new supervisor owns exactly the same board and state directory.
+    objective = str(tmp_path / "WORLD-OBJECTIVE-HEAP.md")
+    supervisor, _configured, spec = _loop(tmp_path, "--objective-path", objective)
+    index = spec.command.index("--objective-path")
+    assert spec.command[index + 1] == objective
+    old_command = spec.command[:index] + spec.command[index + 2:]
+    identity = runtime.SupervisedChildIdentity(
+        process_birth=runtime.ProcessBirthIdentity(
+            pid=4194303, start_time_ticks=1234, boot_id=str(uuid4()), parent_pid=456,
+        ),
+        command=old_command, owner_scope=supervisor._managed_daemon_owner_scope(),
+        created_at="2026-12-01T19:08:31+00:00",
+    )
+    path = supervisor._managed_daemon_identity_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(identity.to_dict()), encoding="utf-8")
+    path.chmod(0o600)
+    assert not supervisor._managed_daemon_pid_path().exists()
+    return spec, path, identity
+
+
+def test_prior_boot_dead_orphan_with_changed_command_is_archived(tmp_path):
+    spec, path, identity = _orphan_with_changed_command(tmp_path)
+    assert runtime.supervised_child_identity_liveness(identity) is runtime.OwnerLiveness.DEAD
+    assert runtime._supervised_child_identity_session_quiesced(identity)
+    before = path.read_bytes()
+    assert runtime.adopt_supervised_child(spec) is None
+    assert not path.exists()
+    assert not spec.resolve(spec.child_pid_path).exists()
+    backups = list(path.parent.glob(path.name + ".stale-child-identity-*"))
+    assert len(backups) == 1 and backups[0].read_bytes() == before
+
+
+@pytest.mark.parametrize("fault", [
+    "same_boot", "invalid_boot", "nil_boot", "unavailable_boot", "foreign_scope", "corrupt",
+    "live", "unknown", "worker", "pid_marker", "malformed_pid", "identity_alias",
+])
+def test_prior_boot_changed_command_refuses_unproven_custody(tmp_path, monkeypatch, fault):
+    spec, path, identity = _orphan_with_changed_command(tmp_path)
+    if fault in {"same_boot", "invalid_boot", "nil_boot"}:
+        current = runtime.read_process_birth(os.getpid())
+        assert current is not None and current.boot_id
+        boot = {"same_boot": current.boot_id, "invalid_boot": "not-a-boot",
+                "nil_boot": "00000000-0000-0000-0000-000000000000"}[fault]
+        identity = replace(identity, process_birth=replace(identity.process_birth, boot_id=boot))
+        path.write_text(json.dumps(identity.to_dict()), encoding="utf-8")
+    elif fault == "unavailable_boot":
+        from ipfs_accelerate_py.agent_supervisor.merge import worktree_lifecycle
+        monkeypatch.setattr(worktree_lifecycle, "_read_boot_id", lambda: "")
+    elif fault == "foreign_scope":
+        identity = replace(identity, owner_scope={**identity.owner_scope, "state_prefix": "foreign"})
+        path.write_text(json.dumps(identity.to_dict()), encoding="utf-8")
+    elif fault == "corrupt":
+        path.write_text(json.dumps({**identity.to_dict(), "record_id": "sha256:" + "0" * 64}))
+    elif fault in {"live", "unknown"}:
+        state = runtime.OwnerLiveness.ALIVE if fault == "live" else runtime.OwnerLiveness.UNKNOWN
+        monkeypatch.setattr(runtime, "supervised_child_identity_liveness", lambda _identity: state)
+    elif fault == "worker":
+        monkeypatch.setattr(runtime, "_supervised_child_identity_session_quiesced", lambda _identity: False)
+    elif fault in {"pid_marker", "malformed_pid"}:
+        spec.resolve(spec.child_pid_path).write_text("4194303\n" if fault == "pid_marker" else "bad\n")
+    elif fault == "identity_alias":
+        other = path.with_name("other.json")
+        path.rename(other)
+        path.symlink_to(other.name)
+    before = {p.name: (p.lstat().st_ino, p.read_bytes()) for p in path.parent.iterdir()}
+    with pytest.raises(RuntimeError):
+        runtime.adopt_supervised_child(spec)
+    assert {p.name: (p.lstat().st_ino, p.read_bytes()) for p in path.parent.iterdir()} == before
 
 
 @pytest.mark.parametrize("change", ["birth", "boot", "scope", "command", "malformed"])
