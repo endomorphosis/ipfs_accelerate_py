@@ -10384,7 +10384,7 @@ def test_restart_policy_applies_backoff_and_resets_after_a_healthy_run():
     assert policy._consecutive_failures == 0
 
 
-def test_supervisor_loop_retries_child_launch_failures(tmp_path):
+def _launch_failure_loop(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     state_dir = repo / "state"
@@ -10415,7 +10415,12 @@ def test_supervisor_loop_retries_child_launch_failures(tmp_path):
         ),
         sleep=lambda _seconds: None,
     )
+    return loop
 
+
+def test_supervisor_loop_retries_child_launch_failures(tmp_path):
+    loop = _launch_failure_loop(tmp_path)
+    state_dir = loop.config.spec.daemon_dir
     result = loop.run()
 
     assert result.status == "max_restarts_reached"
@@ -10426,6 +10431,112 @@ def test_supervisor_loop_retries_child_launch_failures(tmp_path):
     assert status["status"] == "max_restarts_reached"
     assert status["last_recycle_reason"] == "launch_failed"
     assert status["last_exit_code"] == 127
+
+
+def _launch_status_loop(tmp_path, monkeypatch):
+    loop = _launch_failure_loop(tmp_path)
+    writes = []
+    original = todo_supervisor_module.write_json_atomic
+
+    def record(path, payload):
+        original(path, payload)
+        if path == loop.config.spec.supervisor_status_path:
+            writes.append(json.loads(path.read_bytes()))
+
+    monkeypatch.setattr(todo_supervisor_module, "write_json_atomic", record)
+    return loop, writes
+
+
+def test_supervisor_loop_preserves_safe_launch_error_across_retries(tmp_path, monkeypatch):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon import supervisor_loop
+
+    loop, writes = _launch_status_loop(tmp_path, monkeypatch)
+
+    def fail(*args, **kwargs):
+        raise FileNotFoundError("private-provider-input /private/test-only-path")
+
+    monkeypatch.setattr(supervisor_loop, "adopt_or_launch_supervised_child", fail)
+
+    loop.run()
+    assert [row["status"] for row in writes] == [
+        "launch_failed", "restarting", "launch_failed", "max_restarts_reached",
+    ]
+    assert [row["restart_count"] for row in writes] == [0, 1, 1, 2]
+    assert all(row["last_exit_code"] == 127 for row in writes)
+    assert all(row["last_recycle_reason"] == "launch_failed" for row in writes)
+    assert all(row.get("launch_error_type") == "FileNotFoundError" for row in writes)
+    assert all(row.get("launch_error") == "launch_file_missing" for row in writes)
+    assert "private-provider-input" not in json.dumps(writes)
+    assert "/private/test-only-path" not in json.dumps(writes)
+
+
+def test_supervisor_loop_preserves_safe_launch_error_at_outer_exhaustion(tmp_path, monkeypatch):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon import supervisor_loop
+
+    loop, writes = _launch_status_loop(tmp_path, monkeypatch)
+    config = loop.config
+    spec = config.spec
+    supervisor = TodoImplementationSupervisor(TodoSupervisorConfig(
+        todo_path=spec.repo_root / "todo.md", state_path=spec.status_path,
+        strategy_path=spec.daemon_dir / "strategy.json", events_path=spec.daemon_dir / "events.jsonl",
+        state_dir=spec.daemon_dir, repo_root=spec.repo_root, max_restarts=2,
+    ))
+    monkeypatch.setattr(supervisor, "ensure_event_log_file", lambda: None)
+    monkeypatch.setattr(supervisor, "ensure_managed_daemon_pid_file", lambda: None)
+    monkeypatch.setattr(supervisor, "_is_board_maintenance_leader", lambda: False)
+    monkeypatch.setattr(supervisor, "build_supervisor_loop_config", lambda: config)
+    monkeypatch.setattr(supervisor, "shared_supervisor_loop_class", lambda *args, **kwargs: loop)
+    errors = iter([PermissionError("private-provider-input"), RuntimeError("private-provider-input")])
+
+    def fail(*args, **kwargs):
+        raise next(errors)
+
+    monkeypatch.setattr(supervisor_loop, "adopt_or_launch_supervised_child", fail)
+    supervisor._run_forever_loop()
+    assert supervisor.restart_count == 2
+    assert len(writes) == 5
+    assert writes[-1]["status"] == "max_restarts_reached"
+    assert writes[-1]["restart_budget_exhausted"] is True
+    assert writes[-1]["max_restarts"] == 2
+    assert [row.get("launch_error_type") for row in writes] == [
+        "PermissionError", "PermissionError", "RuntimeError", "RuntimeError", "RuntimeError",
+    ]
+    assert [row.get("launch_error") for row in writes] == [
+        "launch_permission_denied", "launch_permission_denied",
+        "launch_rejected", "launch_rejected", "launch_rejected",
+    ]
+    assert "private-provider-input" not in json.dumps(writes)
+
+
+def test_supervisor_loop_drops_launch_diagnostics_on_successful_child(tmp_path, monkeypatch):
+    from ipfs_accelerate_py.agent_supervisor.todo_daemon import supervisor_loop
+
+    loop, writes = _launch_status_loop(tmp_path, monkeypatch)
+    failures = iter([type("private_provider_input", (Exception,), {})("private-provider-input")])
+
+    def launch(spec, **kwargs):
+        failure = next(failures, None)
+        if failure is not None:
+            raise failure
+        return SupervisedChild(pid=4194303, command=spec.command, log_path=spec.log_path,
+                               child_pid_path=spec.child_pid_path)
+
+    exits = iter([None, 127])
+    monkeypatch.setattr(supervisor_loop, "adopt_or_launch_supervised_child", launch)
+    monkeypatch.setattr(supervisor_loop, "_poll_child_exit", lambda child: next(exits))
+    monkeypatch.setattr(supervisor_loop, "clear_child_pid_file", lambda child: True)
+    result = loop.run()
+    assert result.status == "child_exited" and result.last_exit_code == 127
+    assert result.restart_count == 2
+    assert [row["status"] for row in writes] == [
+        "launch_failed", "restarting", "starting", "running", "child_exited",
+    ]
+    assert all(row.get("launch_error_type") == "Exception" for row in writes[:2])
+    assert all(row.get("launch_error") == "launch_failed" for row in writes[:2])
+    assert all("launch_error" not in row and "launch_error_type" not in row for row in writes[2:])
+    assert all(row["last_recycle_reason"] != "launch_failed" for row in writes[2:])
+    assert "private-provider-input" not in json.dumps(writes)
+    assert "private_provider_input" not in json.dumps(writes)
 
 
 def test_supervisor_loop_stops_on_typed_fail_closed_child_exit(tmp_path):

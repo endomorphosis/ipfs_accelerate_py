@@ -204,6 +204,21 @@ def _poll_child_exit(child: SupervisedChild) -> Optional[int]:
     return status
 
 
+def _launch_diagnostic(error: Exception) -> dict[str, str]:
+    """Only fixed labels enter public status, never exception text or custom class names."""
+    for kind, reason in (
+        (FileNotFoundError, "launch_file_missing"),
+        (PermissionError, "launch_permission_denied"),
+        (TimeoutError, "launch_timeout"),
+        (OSError, "launch_os_error"),
+        (ValueError, "launch_invalid_input"),
+        (RuntimeError, "launch_rejected"),
+    ):
+        if type(error) is kind:
+            return {"launch_error": reason, "launch_error_type": kind.__name__}
+    return {"launch_error": "launch_failed", "launch_error_type": "Exception"}
+
+
 class SupervisorLoop:
     """Reusable long-running supervisor for todo-daemon child modules.
 
@@ -249,6 +264,7 @@ class SupervisorLoop:
         self.restart_count = 0
         self.last_exit_code: Optional[int] = None
         self.last_recycle_reason = ""
+        self._launch_error: dict[str, str] = {}
         self.last_run_id = ""
         self.last_log_path = ""
         self._last_worker_status: dict[str, Any] = {}
@@ -352,6 +368,8 @@ class SupervisorLoop:
             )
         if extra:
             payload_extra.update(dict(extra))
+        # Retry and outer budget-exhaustion writes replace the entire status.
+        payload_extra.update(self._launch_error)
         self.status.write(
             status,
             run_id=run_id,
@@ -657,15 +675,12 @@ class SupervisorLoop:
             except Exception as exc:
                 self.last_exit_code = 127
                 self.last_recycle_reason = "launch_failed"
+                self._launch_error = _launch_diagnostic(exc)
                 self._safe_write_status(
                     "launch_failed",
                     run_id=run_id,
                     log_path=log_path,
                     last_exit_code=self.last_exit_code,
-                    extra={
-                        "launch_error": str(exc),
-                        "launch_error_type": type(exc).__name__,
-                    },
                 )
                 self.restart_count += 1
                 if self.config.max_restarts > 0 and self.restart_count >= self.config.max_restarts:
@@ -679,6 +694,9 @@ class SupervisorLoop:
                 )
                 self.sleep(self.config.restart_policy.delay_for_status(self.last_recycle_reason, run_duration=0.0))
                 continue
+            if self._launch_error:
+                self._launch_error.clear()
+                self.last_recycle_reason = ""
             child_started_at = self.monotonic()
             self._worker_tracking_generation = ""
             self._last_worker_seen_monotonic = None
