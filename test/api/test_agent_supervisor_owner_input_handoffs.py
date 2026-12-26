@@ -924,3 +924,74 @@ def test_owned_validation_binding_wait_refuses_stale_revision_without_mutation(h
     with pytest.raises(IntentRepositoryConflictError):
         _coordinate_owned_validation(handoffs, _owned_validation_resolution(), expected_revision=stale)
     assert _state(handoffs) == before
+
+
+@pytest.mark.parametrize("overlay", ["blocked_ids", "completed_ids"])
+@pytest.mark.parametrize("identity", ["task_cid", "task_alias"])
+def test_advisory_overlay_before_query_cap_keeps_later_ready_task(handoffs, monkeypatch, overlay, identity):
+    initial = handoffs.source.ready_tasks(limit=2).tasks
+    assert len(initial) == 2
+    first, later = initial
+    before = _state(handoffs)
+    monkeypatch.setattr(database_module, "MAX_QUERY_LIMIT", 1)
+    exclusion = getattr(first, identity)
+    page = handoffs.source.ready_tasks(**{overlay: [f" {exclusion} "]}, limit=1)
+    assert [task.task_cid for task in page.tasks] == [later.task_cid]
+    assert _state(handoffs) == before
+
+
+def test_advisory_overlay_no_exclusions_preserves_bounded_ready_order(handoffs, monkeypatch):
+    initial = handoffs.source.ready_tasks(limit=2).tasks
+    before = _state(handoffs)
+    monkeypatch.setattr(database_module, "MAX_QUERY_LIMIT", 1)
+    assert [task.task_cid for task in handoffs.source.ready_tasks(limit=1).tasks] == [initial[0].task_cid]
+    assert _state(handoffs) == before
+
+
+def test_advisory_overlay_unknown_id_does_not_hide_selected_work(handoffs, monkeypatch):
+    initial = handoffs.source.ready_tasks(limit=2).tasks
+    before = _state(handoffs)
+    monkeypatch.setattr(database_module, "MAX_QUERY_LIMIT", 1)
+    assert [task.task_cid for task in handoffs.source.ready_tasks(blocked_ids=["task:absent"], limit=1).tasks] == [initial[0].task_cid]
+    assert _state(handoffs) == before
+
+
+def test_advisory_overlay_all_excluded_returns_empty_without_mutation(handoffs, monkeypatch):
+    initial = handoffs.source.ready_tasks(limit=2).tasks
+    before = _state(handoffs)
+    monkeypatch.setattr(database_module, "MAX_QUERY_LIMIT", 1)
+    assert handoffs.source.ready_tasks(blocked_ids=[task.task_cid for task in initial], limit=1).tasks == ()
+    assert _state(handoffs) == before
+
+
+@pytest.mark.parametrize("selection", ["task_cids", "task_aliases"])
+def test_advisory_overlay_never_expands_selected_scope(handoffs, monkeypatch, selection):
+    initial = handoffs.source.ready_tasks(limit=2).tasks
+    before = _state(handoffs)
+    first = initial[0]
+    monkeypatch.setattr(database_module, "MAX_QUERY_LIMIT", 1)
+    selected = [first.task_cid if selection == "task_cids" else first.task_alias]
+    assert handoffs.source.ready_tasks(blocked_ids=[first.task_cid], limit=1, **{selection: selected}).tasks == ()
+    assert _state(handoffs) == before
+
+
+def test_advisory_overlay_contradiction_refuses_before_query(handoffs, monkeypatch):
+    before = _state(handoffs)
+    def forbidden(**kwargs):
+        pytest.fail("contradictory overlays must refuse before querying readiness")
+    monkeypatch.setattr(handoffs.repo, "select_ready_tasks", forbidden)
+    with pytest.raises(ValueError, match="disjoint"):
+        handoffs.source.ready_tasks(completed_ids=[TASK], blocked_ids=[TASK], limit=1)
+    assert _state(handoffs) == before
+
+
+def test_advisory_overlay_large_exclusion_set_preserves_supported_input(handoffs, monkeypatch):
+    initial = handoffs.source.ready_tasks(limit=2).tasks
+    before = _state(handoffs)
+    first, later = initial
+    exclusions = [f"task:unknown-overlay-{index}" for index in range(intent_module.MAX_PAGE_LIMIT + 1)]
+    exclusions.append(first.task_cid)
+    monkeypatch.setattr(database_module, "MAX_QUERY_LIMIT", 1)
+    page = handoffs.source.ready_tasks(blocked_ids=exclusions, limit=1)
+    assert [task.task_cid for task in page.tasks] == [later.task_cid]
+    assert _state(handoffs) == before

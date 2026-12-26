@@ -6407,6 +6407,7 @@ class IntentRepository:
         task_shard_count: int = 1,
         task_shard_index: int = 0,
         automatic_only: bool = False,
+        excluded_task_ids: Sequence[str] = (),
     ) -> tuple[Mapping[str, Any], ...]:
         return self._select_ready_tasks(
             limit=limit, now_ms=now_ms,
@@ -6414,6 +6415,7 @@ class IntentRepository:
             task_cids=task_cids, task_aliases=task_aliases, task_prefix=task_prefix,
             task_shard_count=task_shard_count, task_shard_index=task_shard_index,
             automatic_only=automatic_only,
+            excluded_task_ids=excluded_task_ids,
             parked_only=False,
         )
 
@@ -6450,6 +6452,7 @@ class IntentRepository:
         automatic_only: bool,
         task_shard_count: int,
         task_shard_index: int,
+        excluded_task_ids: Sequence[str] = (),
     ) -> tuple[Mapping[str, Any], ...]:
         """Return dependency-ready tasks that are not cooling down or blocked.
 
@@ -6464,6 +6467,11 @@ class IntentRepository:
             raise IntentRepositoryBoundsError("automatic_only must be a boolean")
         selected_cids = _selection_identifiers(task_cids, noun="selected task CID")
         selected_aliases = _selection_identifiers(task_aliases, noun="selected task alias")
+        # Advisory overlays only remove candidates. They must be applied before
+        # the result bound, without inheriting selected-population count caps.
+        if isinstance(excluded_task_ids, (str, bytes)) or not isinstance(excluded_task_ids, Sequence):
+            raise IntentRepositoryBoundsError("excluded_task_ids must be a sequence")
+        excluded = {str(item).strip() for item in excluded_task_ids if str(item).strip()}
         prefix = _optional_identifier(task_prefix, noun="task prefix")
         if (
             type(task_shard_count) is not int or task_shard_count < 1
@@ -6557,6 +6565,8 @@ class IntentRepository:
                         continue
                     deps = dependencies.get(tcid, set())
                     if not deps.issubset(completed):
+                        continue
+                    if tcid in excluded or alias in excluded:
                         continue
                     ready.append(
                         MappingProxyType(
